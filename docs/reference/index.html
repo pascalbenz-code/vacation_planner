@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111212">
+  <title>Designsystem · my Travelbook</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="guide.css">
+  <script defer src="guide.js"></script>
+</head>
+<body>
+  <a class="skip" href="#inhalt">Zum Inhalt</a>
+  <header>
+    <div class="wrap bar">
+      <a href="./" class="brand"><img width="40" height="40" src="mark.svg" alt=""><span><em>my</em> Travelbook</span></a>
+      <div class="actions">
+        <a href="UI_UX_DESIGN_GUIDELINES.md" download aria-label="Richtlinien als Markdown herunterladen"><i data-icon="book"></i><span>Richtlinien</span></a>
+        <a href="tokens.css" download class="btn" aria-label="CSS-Tokens herunterladen"><i data-icon="download"></i><span>Tokens laden</span></a>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="cover">
+      <div class="edition"><span></span> Version 1.0</div>
+      <h1>Designsystem</h1>
+      <p>Die visuellen Grundlagen und interaktiven<br class="wide"> Komponenten von my Travelbook.</p>
+    </div>
+    <nav aria-label="Kapitel">
+      <a href="#farben" aria-current="location"><i data-icon="palette"></i>Farben</a>
+      <a href="#schrift"><i data-icon="type"></i>Typografie</a>
+      <a href="#layout"><i data-icon="layout"></i>Layout</a>
+      <a href="#komponenten"><i data-icon="layers"></i>Komponenten</a>
+      <a href="#zugang"><i data-icon="access"></i>Barrierefreiheit</a>
+    </nav>
+    <div id="inhalt" tabindex="-1">
+      <section id="farben" aria-label="Farbwerte">
+        <div class="heading">
+          <h2>Grundfarben</h2>
+          <div class="switch" role="group" aria-label="Farbformat">
+            <button aria-pressed="true">HEX</button>
+            <button aria-pressed="false">RGB</button>
+            <button aria-pressed="false">CSS</button>
+          </div>
+        </div>
+        <div class="swatches" id="base"></div>
+        <h2>Semantische Farben</h2>
+        <div class="swatches" id="status"></div>
+        <h2>Oberflächen und Rahmen</h2>
+        <div class="swatches" id="surface"></div>
+        <p>Wähle ein Farbfeld, um seinen Wert im aktuellen Format zu kopieren.</p>
+      </section>
+      <section id="schrift" hidden>
+        <h2>Typografie</h2>
+        <p>Die Systemschrift des Geräts hält die Oberfläche vertraut. Überschriften skalieren mit der Bildschirmbreite.</p>
+        <div class="list">
+          <div><span>Seitentitel · 28–36 px</span><strong class="title">Unterwegs in Thailand</strong></div>
+          <div><span>Abschnitt · 20–24 px</span><strong class="section">Unsere Reisetage</strong></div>
+          <div><span>Kartentitel · 18 px</span><strong class="card">Morgenmarkt in Bangkok</strong></div>
+          <div><span>Fließtext · 16 px</span><div>Die ersten Boote legen an. Vom anderen Ufer duftet es nach frischem Kaffee.</div></div>
+          <div><span>Beschriftung · 14 px</span><div class="label">Nur für Mitreisende</div></div>
+          <div><span>Metadaten · 13 px</span><div class="meta">Tag 3 · 14. März · 08:15 Uhr</div></div>
+        </div>
+        <h2>Zahlen und Währungen</h2>
+        <div class="panel numeric">950,00 THB &nbsp; = &nbsp; 25,00 EUR<p>Bangkok · Reisekurs von 1 EUR = 38 THB</p></div>
+      </section>
+      <section id="layout" hidden>
+        <h2>Abstände</h2>
+        <p>Die Abstände folgen einem Raster von vier Pixeln. Auf dem Smartphone bleiben am Rand mindestens 16 Pixel frei.</p>
+        <div id="spacing" class="panel"></div>
+        <h2>Eckenradien</h2>
+        <div id="radii" class="swatches"></div>
+        <h2>Bildschirmgrößen</h2>
+        <div class="list">
+          <div><span>Ab 320 px</span>Eine Spalte, untere Navigation und Dialoge als Bottom Sheet.</div>
+          <div><span>Ab 48 rem</span>Zusammengehörige Eingaben dürfen nebeneinanderstehen.</div>
+          <div><span>Ab 64 rem</span>Ergänzende Inhalte wie eine Karte können eine eigene Spalte erhalten.</div>
+        </div>
+      </section>
+      <section id="komponenten" hidden>
+        <h2>Komponenten ausprobieren</h2>
+        <p>Diese Beispiele zeigen das Verhalten der Bedienelemente. Sie speichern und veröffentlichen keine Reisedaten.</p>
+        <div class="panel">
+          <h3>Aktionen</h3>
+          <div class="actions samples">
+            <button class="btn primary" id="save"><i data-icon="plus"></i>Entwurf speichern</button>
+            <button class="btn" id="preview"><i data-icon="eye"></i>Vorschau</button>
+            <button class="btn danger" id="delete"><i data-icon="bin"></i>Löschen</button>
+            <button class="btn" disabled>Veröffentlichen</button>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Eingabefelder</h3>
+          <div class="fields">
+            <label>Titel des Plans <input id="plan" value="Bootsfahrt am Morgen" maxlength="80" required aria-describedby="hint"></label>
+            <label>Sichtbarkeit<select id="visibility"><option>Nur ich</option><option selected>Mitreisende</option><option>Public · Alle mit Lesefreigabe</option></select></label>
+          </div>
+          <div id="hint" role="alert"></div>
+          <label class="check"><input type="checkbox" id="done">Erledigt</label>
+        </div>
+        <div class="panel">
+          <h3>Synchronisation</h3>
+          <div class="samples actions badges">
+            <span class="ok"><i data-icon="check"></i>Synchronisiert</span>
+            <span class="wait"><i data-icon="clock"></i>Ausstehend</span>
+            <span class="danger"><i data-icon="alert"></i>Fehlgeschlagen</span>
+          </div>
+        </div>
+      </section>
+      <section id="zugang" hidden>
+        <h2>Barrierefreiheit</h2>
+        <p>Die folgenden Kontraste werden direkt aus den CSS-Tokens berechnet. Für normalen Text gilt ein Mindestwert von 4,5 zu 1.</p>
+        <div id="ratios" class="list"></div>
+        <h2>Bedienung prüfen</h2>
+        <div class="panel">
+          <ul>
+            <li>Alle Aktionen per Tastatur erreichen. Der Fokus bleibt sichtbar und kehrt nach dem Schließen eines Dialogs zur auslösenden Taste zurück.</li>
+            <li>Wichtige Touch-Ziele mindestens 44 × 44 CSS-Pixel groß anlegen. Auch bei 200 % Zoom bleiben alle Texte lesbar.</li>
+            <li>Status mit Symbol und Text ausgeben. Formfehler dem betroffenen Feld zuordnen und Eingaben erhalten.</li>
+            <li>Bei reduzierter Bewegung auf räumliche Übergänge verzichten.</li>
+          </ul>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer class="wrap">my Travelbook · Designsystem 1.0</footer>
+  <div id="notice" role="status"></div>
+  <dialog aria-labelledby="subject">
+    <h2 id="subject"></h2>
+    <p id="details"></p>
+    <form method="dialog" class="actions">
+      <button class="btn" value="cancel" autofocus>Schließen</button>
+      <button class="btn danger" value="confirm">Beispiel löschen</button>
+    </form>
+  </dialog>
+</body>
+</html>

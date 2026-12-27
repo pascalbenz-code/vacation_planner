@@ -1,0 +1,175 @@
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: var(--body)/1.5 var(--font);
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.wrap { width: min(1120px, 100% - var(--s8)); margin-inline: auto }
+header { padding-top: env(safe-area-inset-top); border-bottom: 1px solid var(--line) }
+a, button { color: inherit; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent }
+button, select, input { font: inherit; border: 0; background: none; padding: 0 }
+button, a, .check { min-width: var(--tap); min-height: var(--tap) }
+a, .btn, .check, .actions, .bar, .heading, .edition, .badges span {
+  display: flex; align-items: center; gap: var(--s2);
+}
+.bar, .heading { justify-content: space-between; flex-wrap: wrap }
+.bar { padding-block: var(--s3); font-weight: 600 }
+.brand { font-size: 1.1rem; letter-spacing: -.04em }
+.brand em { color: var(--active); font-style: normal }
+.brand img { width: 32px }
+.actions, nav { font-size: var(--label); font-weight: 550; color: var(--muted); flex-wrap: wrap }
+.actions a { justify-content: center }
+.bar .actions { gap: var(--s1) }
+.bar .actions span, .wide { display: none }
+.btn, input, select {
+  border-radius: var(--field); color: var(--text); border: 1px solid var(--control);
+  background: var(--raised); padding: 10px var(--s4);
+}
+.btn { justify-content: center; border-color: var(--line); font-weight: 600 }
+.bar .btn { padding-inline: var(--s2) }
+.primary { background: var(--primary); color: var(--ink); border-color: transparent }
+button:disabled { opacity: .58; cursor: not-allowed }
+a, button { transition: background var(--ease), color var(--ease), transform var(--press), border-color var(--ease) }
+:focus-visible { outline: 3px solid var(--active); outline-offset: 3px }
+button:enabled:active, .btn:active { transform: scale(.98) }
+.skip { position: fixed; top: -10rem; left: var(--s4); z-index: var(--notice-layer); background: var(--ink); padding: var(--s3) }
+.skip:focus { top: var(--s2) }
+i, svg { display: block; width: 19px; height: 19px; flex-shrink: 0 }
+.cover {
+  border-radius: var(--radius); margin-top: var(--s6); overflow: hidden;
+  padding: var(--s6); display: flex; align-items: start; flex-direction: column; justify-content: flex-end;
+  min-height: 258px;
+  background: linear-gradient(0deg,#00101f 0%, #00101ff5 35%, #00101f99 60%, transparent 76%),
+    url(alpen.png) 78% top / auto 80% no-repeat, var(--ink);
+  box-shadow: inset 0 0 0 1px #ffffff12;
+}
+.edition { font-size: var(--meta); color: var(--active); font-weight: 600; letter-spacing: .015em }
+.edition span { width: 7px; height: 7px; border-radius: 50%; background: currentColor }
+h1, h2, h3, p { margin: 0 }
+h1, h2, h3, strong { letter-spacing: -.032em; line-height: 1.2; font-weight: 650 }
+h1, .title { font-size: var(--title) }
+h1 { margin: var(--s2) 0 }
+p, footer, .list span, .meta { color: var(--muted) }
+.cover p { font-size: var(--label); color: #c3d9e6; max-width: 24rem }
+nav { display: flex; border-bottom: 1px solid var(--line); padding-block: var(--s3) 0; column-gap: var(--s3) }
+nav a { flex: auto; justify-content: center; gap: 6px; border-bottom: 2px solid transparent; font-size: var(--meta) }
+nav a[aria-current] { color: var(--active); border-color: currentColor }
+nav i { display: none }
+@media (max-width: 35.999rem) {
+  nav { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: var(--s1); padding-block: var(--s3) }
+  nav a { grid-column: span 2; border-radius: var(--small); overflow-wrap: anywhere; border: 0 }
+  nav a:nth-child(n+4) { grid-column: span 3 }
+  nav a[aria-current] { background: var(--raised); box-shadow: inset 0 -2px currentColor }
+  .cover { padding-top: 116px }
+}
+#inhalt { outline: 0 }
+section { scroll-margin-top: 100px; padding-top: var(--s6); animation: fade var(--enter) }
+@keyframes fade { from { opacity: 0 } }
+h2, .section { font-size: var(--section) }
+h2, .heading { margin-bottom: var(--s4) }
+h2:not(:first-child) { margin-top: var(--s8) }
+.heading h2 { margin: 0 }
+h3, .card { font-size: var(--card) }
+h3 { margin-bottom: var(--s4) }
+.switch { display: flex; background: var(--surface); padding: 3px; border-radius: var(--field); border: 1px solid var(--line) }
+.switch button { font-size: var(--meta); font-weight: 600; border-radius: var(--small); color: var(--muted); min-width: 48px }
+.switch [aria-pressed=true] { color: var(--active); background: var(--hover) }
+.swatches, .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3) }
+.swatches button, .panel, .list, .radius-sample {
+  background: var(--surface); border-radius: var(--radius); border: 1px solid var(--line);
+}
+.swatches button { overflow: hidden; text-align: left; display: flex; flex-direction: column }
+.paint { width: 100%; height: 84px; border-bottom: 1px solid var(--line) }
+.caption { width: 100%; flex: 1; padding: var(--s3); display: flex; align-items: center; gap: var(--s1); justify-content: space-between }
+.caption b { font-size: var(--label); font-weight: 600; display: block; margin-bottom: var(--s1); overflow-wrap: anywhere }
+.caption i, .caption svg { width: 16px; height: 16px; color: var(--muted) }
+.caption i { display: none }
+code { display: block; font-size: var(--meta); color: var(--muted); overflow-wrap: anywhere; font-family: ui-monospace, "SFMono-Regular", Consolas, monospace }
+.panel, .list, .swatches + p { margin-top: var(--s4) }
+.swatches + p, .label { font-size: var(--label) }
+.panel, .list > div, .radius-sample { padding: var(--s4) }
+.panel p { margin-top: var(--s1); font-size: var(--label) }
+.list > div { display: grid; align-items: center; gap: var(--s2) }
+.list > div + div { border-top: 1px solid var(--line) }
+.list span, .meta { font-size: var(--meta) }
+.numeric, .list, #spacing { font-variant-numeric: tabular-nums }
+#spacing > div { display: flex; gap: var(--s4); align-items: center; margin: var(--s2) 0; font-size: var(--label) }
+#spacing span { width: 4em }
+#spacing b { background: var(--active); height: var(--s3); border-radius: 2px }
+.radius-sample { color: var(--muted); font-size: var(--label) }
+.radius-sample div { margin-bottom: var(--s3); background: var(--hover); border: 1px solid var(--control); height: 60px }
+label { font-size: var(--label); color: var(--muted) }
+.fields { grid-template-columns: 1fr }
+input, select { display: block; width: 100%; margin-top: var(--s2); min-height: var(--tap); font-size: var(--body); min-width: 0 }
+.fields label { min-width: 0 }
+.check { margin-top: var(--s2); cursor: pointer; width: fit-content }
+.check input { width: 20px; min-height: 20px; margin: 0; accent-color: var(--primary) }
+#hint, .danger { color: var(--error) }
+.ok { color: var(--success) }
+.wait { color: var(--warning) }
+.badges span { padding: var(--s2) var(--s3); background: var(--raised); border-radius: var(--small) }
+ul { padding-left: var(--s6); margin: 0 }
+li + li { margin-top: var(--s3) }
+footer { margin-top: var(--s12); padding-block: var(--s6); border-top: 1px solid var(--line); font-size: var(--meta) }
+#notice, dialog { color: var(--text); background: var(--raised); border: 1px solid var(--control); box-shadow: var(--shadow); overflow-wrap: anywhere }
+#notice { position: fixed; z-index: var(--notice-layer); bottom: calc(var(--s6) + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: max-content; max-width: 90%; padding: var(--s3) var(--s6); border-radius: var(--field); font-size: var(--label) }
+#notice:empty { padding: 0; border: 0 }
+dialog { width: min(100%, 28rem); max-width: 100%; max-height: 90dvh; margin: auto auto 0; padding: var(--s6) var(--s6) calc(var(--s6) + env(safe-area-inset-bottom)); border-radius: var(--sheet) var(--sheet) 0 0 }
+dialog[open] { animation: fade var(--slide) }
+dialog::backdrop { background: rgb(0 0 0 / 65%) }
+dialog .actions { justify-content: end; margin-top: var(--s6) }
+dialog button.btn[hidden] { display: none }
+@media (min-width: 23rem) {
+  .caption i { display: block }
+  .switch button { min-width: 54px }
+}
+@media (min-width: 36rem) {
+  .wrap { width: min(1120px, 100% - var(--s12)) }
+  .brand { font-size: 1.3rem }
+  .brand img { width: 40px }
+  .bar .actions { gap: var(--s6) }
+  .bar .actions span, .wide { display: block }
+  .bar .btn { padding-inline: var(--s4) }
+  .cover { padding: var(--s8); justify-content: center; min-height: 220px; background: linear-gradient(90deg, #00101ff5, #00101ffa 21%, transparent 75%), url(alpen.png) 65% 50% / cover }
+  .cover p { font-size: var(--body) }
+  nav a { min-height: 56px; font-size: var(--label) }
+  .swatches { grid-template-columns: repeat(3,minmax(0,1fr)) }
+  #status, #radii { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .fields { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .list > div { grid-template-columns: minmax(12rem, 26%) 1fr }
+  dialog { margin: auto; border-radius: var(--sheet) }
+}
+@media (min-width: 48rem) {
+  .bar { padding-block: var(--s4) }
+  nav { padding-top: var(--s4); gap: var(--s6) }
+  nav a { flex: none; gap: var(--s2); min-height: 60px }
+  nav i { display: block }
+  section { padding-top: var(--s8) }
+  h2:not(:first-child) { margin-top: 40px }
+  h2, .heading { margin-bottom: 20px }
+  .swatches { gap: var(--s4) }
+  #status, #radii { grid-template-columns: repeat(4,minmax(0,1fr)) }
+  .panel, .list > div { padding: var(--s6) }
+  .caption { padding: var(--s4) }
+  .paint { height: 104px }
+}
+@media (min-width: 64rem) {
+  .cover { min-height: 248px; margin-top: var(--s8); padding: var(--s12); border-radius: var(--sheet); background-position: center 49% }
+  h1 { margin: var(--s3) 0 }
+  nav { gap: 36px }
+  nav a { font-size: .9375rem }
+  .swatches { grid-template-columns: repeat(6,minmax(0,1fr)) }
+  .caption b { font-size: .9375rem }
+  .caption { padding-inline: var(--s3) }
+}
+@media (hover: hover) {
+  a:hover, .switch button:hover { color: var(--text) }
+  .btn:enabled:hover, a.btn:hover, .swatches button:hover { background: var(--hover); border-color: var(--control) }
+  .primary:enabled:hover { background: var(--active) }
+  .swatches button:hover svg { color: var(--active) }
+}
+@media (prefers-reduced-motion: reduce) {
+  button:enabled:active, .btn:active { transform: none }
+}

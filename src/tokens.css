@@ -1,0 +1,58 @@
+/* CSS media queries use 48rem (tablet) and 64rem (desktop). */
+:root {
+  color-scheme: dark;
+  --bg: #111212;
+  --surface: #191c1e;
+  --raised: #22272a;
+  --hover: #2a3338;
+  --line: #343c40;
+  --control: #718692;
+  --text: #fefefe;
+  --muted: #a2c0ce;
+  --primary: #31abe4;
+  --active: #59d3f9;
+  --steel: #1776a7;
+  --ink: #07171e;
+  --success: #77dfb0;
+  --warning: #ffce80;
+  --error: #ff9898;
+  --info: var(--active);
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --title: clamp(1.75rem, 3vw, 2.25rem);
+  --section: clamp(1.25rem, 2vw, 1.5rem);
+  --card: 1.125rem;
+  --body: 1rem;
+  --label: .875rem;
+  --meta: .8125rem;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s6: 24px;
+  --s8: 32px;
+  --s12: 48px;
+  --s16: 64px;
+  --small: 8px;
+  --field: 12px;
+  --radius: 16px;
+  --sheet: 24px;
+  --shadow: 0 16px 48px rgb(0 0 0 / 32%);
+  --nav-layer: 10;
+  --modal-layer: 20;
+  --notice-layer: 30;
+  --tap: 44px;
+  --press: 100ms;
+  --ease: 160ms ease-out;
+  --enter: 220ms ease-out;
+  --slide: 260ms ease-out;
+  --tablet: 48rem;
+  --desktop: 64rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --press: 0ms;
+    --ease: 0ms;
+    --enter: 0ms;
+    --slide: 0ms;
+  }
+}
