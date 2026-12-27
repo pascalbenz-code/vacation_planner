@@ -6,28 +6,36 @@ Diese Regeln gelten für jede Oberfläche und jede spätere Änderung. Prüfe zu
 
 Reisegruppen planen zusammen und halten Erinnerungen mit dem Smartphone fest. Beobachter lesen ausgewählte Inhalte über einen Link oder folgen einer Reise. Dieselbe Person kann je Reise eine andere Rolle haben. Ein kompakter Seitenkopf nennt Reise, lokalen Tag und aktiven Bereich. Auf der Tagesansicht stehen Planung, Erlebnisse und der Schnelleintrag im Mittelpunkt. Kosten und Zugänge gehören in eigene Bereiche. Der Feed zeigt die neuesten Veröffentlichungen zuerst und unterscheidet Erlebnis- und Veröffentlichungsdatum.
 
-- Auf dem Telefon liegen die Hauptziele in einer beschrifteten unteren Navigation. Ab 48rem kann die Navigation nach oben oder zur Seite wechseln. Die Reihenfolge bleibt gleich. Aktive Ziele erhalten Cyan, eine sichtbare Form und `aria-current`.
+- Auf dem Telefon liegen die Hauptziele in einer beschrifteten unteren Navigation. Ab 48rem kann die Navigation nach oben oder zur Seite wechseln. Die Reihenfolge bleibt gleich. Aktive Ziele erhalten Cyan, eine pinke Unterstreichung und `aria-current`.
 - Verwende pro Ansicht eine Hauptaktion. Halte sie in Daumenreichweite und zeige nach dem Speichern den neuen Zustand. Ein sichtbarer Zurückweg erhält Reise, Tagesauswahl, Scrollposition und ungespeicherte Eingaben. Gesten ergänzen sichtbare Tasten.
 - Zeige Gästen nur freigegebene Inhalte. Blende Kosten und Bearbeitung für Leser vollständig aus. Nur der Ersteller verwaltet Zugänge. Entziehe widerrufenen Inhalten auch die Anzeige in Suche, Karte, Vorschauen und Export. Die API prüft jede Berechtigung erneut.
 - Neue Pläne starten mit „Mitreisende“. Erkläre „Public“ als „Alle mit Lesefreigabe“. „Als erlebt übernehmen“ öffnet einen Entwurf mit Public als Vorauswahl. Der ursprüngliche Plan behält seine Sichtbarkeit. Zeige vor dem Veröffentlichen Text, Links und die tatsächlich ausgewählten Medien. Der Offline-Hinweis nennt ausdrücklich „Entwurf“. Synchronisation und Highlight-Markierung veröffentlichen nichts.
 - Zeige Datum und Geld im deutschen Format. Verwende lokale Kalendertage ohne Zeitzonenverschiebung. Nenne Originalbetrag, EUR-Wert, Kursquelle und Kursrichtung, etwa „1 EUR = 38 THB“. Gib Zahlen tabellarische Ziffern. Bei mehreren Stopps am selben Tag muss die Kursauswahl eindeutig bleiben.
 
+## Markenauftritt
+
+Verwende das [App-Logo](reference/mark.svg) und den [Schriftzug](reference/wordmark.svg) auf der dunklen Primärfläche. Die beiden transparenten SVGs folgen den bereitgestellten Vorlagen. Das aufgeschlagene Buch trägt einen cyanfarbenen Standortmarker und ein pinkes Lesezeichen. Der Schriftzug „my Travelbook“ endet mit einem pinken Standortmarker. Die SVGs enthalten eigene Farbwerte für den unabhängigen Download. Bei Änderungen der Markentokens beide Dateien abgleichen.
+
+Das Logo steht einzeln als Favicon oder links neben dem Schriftzug. Beide Elemente proportional skalieren. Bei gemeinsamer Verwendung den Namen „my Travelbook“ einmal als Alternativtext ausgeben. Die Referenz bietet die Dateien unter „Farben“ zum Download an.
+
 ## Farbe und Typografie
 
-[Die CSS-Variablen](../src/tokens.css) sind die gemeinsame Quelle für alle Komponenten. Werte nur dort ändern und danach die Kontraste neu messen. Die dunkle Grundfläche hält Reisefotos im Vordergrund. Setze Akzente sparsam ein. Die Wortmarke lautet „my Travelbook“.
+[Die CSS-Variablen](../src/tokens.css) bestimmen die Farben der Oberfläche. Verwende die semantischen Aliase für ihre jeweiligen Aufgaben. Prüfe nach Änderungen die Kontraste erneut.
 
-| Token | Wert | Verwendung |
+| Markentoken | Wert | Verwendung |
 | --- | --- | --- |
-| `--bg` | #111212 | Grundfläche und Navigation |
-| `--surface`, `--raised`, `--hover` | #191C1E, #22272A, #2A3338 | Gruppen, Dialoge, Zeigerzustand |
-| `--line`, `--control` | #343C40, #718692 | Dekorative Trennung bzw. erkennbare Feldgrenzen |
-| `--text`, `--muted` | #FEFEFE, #A2C0CE | Inhalte bzw. Zusatzangaben auf dunklen Flächen |
-| `--primary`, `--ink` | #31ABE4, #07171E | Hauptaktion mit dunkler Schrift |
-| `--active`, `--info` | #59D3F9 | Fokus, aktive Navigation, Links, Informationen |
-| `--steel` | #1776A7 | Unterstützende grafische Akzente |
+| `--primary` | #020306 | Primärfarbe für Hintergrund, Navigation und Schrift auf Cyan. Aliase `--bg` und `--ink` |
+| `--secondary` | #7CE6FC | Sekundärfarbe für Hauptaktionen, aktive Navigation, Fokus und Informationen. Aliase `--active` und `--info` |
+| `--highlight` | #FC36BE | Pink für ausgewählte Akzente wie den Versionspunkt und die Linie unter dem aktiven Kapitel |
+
+| Ergänzende Tokens | Wert | Verwendung |
+| --- | --- | --- |
+| `--surface`, `--raised`, `--hover` | #0E1117, #171C24, #202732 | Gruppen, Dialoge, Zeigerzustand |
+| `--line`, `--control` | #2B333E, #758B99 | Dekorative Trennung bzw. erkennbare Feldgrenzen |
+| `--text`, `--muted` | #FEFEFE, #AEC1CE | Inhalte bzw. Zusatzangaben auf dunklen Flächen |
 | `--success`, `--warning`, `--error` | #77DFB0, #FFCE80, #FF9898 | Status mit Symbol und erklärendem Text |
 
-Fließtext braucht mindestens 4,5 zu 1, große Schrift und erforderliche grafische Grenzen mindestens 3 zu 1. Weiß auf Hauptblau verfehlt das Textziel. Platziere Text über Fotos nur auf geprüftem, ausreichend dunklem Untergrund. Ein Fokusrahmen mit 3px Abstand muss sich auch von der Umgebung abheben.
+Fließtext braucht mindestens 4,5 zu 1, große Schrift und erforderliche grafische Grenzen mindestens 3 zu 1. Cyan auf der Primärfarbe erreicht 14,32 zu 1 und Pink 6,30 zu 1. Beschrifte cyanfarbene und pinke Flächen mit der dunklen Primärfarbe. Platziere Text über Fotos nur auf geprüftem, ausreichend dunklem Untergrund. Ein Fokusrahmen mit 3px Abstand muss sich auch von der Umgebung abheben.
 
 `--font` nutzt die Systemschrift mit Apple- und Windows-Fallbacks. Verwende relative Größen und erlaube Zoom. Titel (`--title`) 28–36px, Abschnitte (`--section`) 20–24px, Kartentitel (`--card`) 18px, Text und Eingaben (`--body`) 16px, Labels 14px, Metadaten 13px jeweils bei Standardschriftgröße. Titel mit 1,2-facher, Lesetext mit 1,5-facher Zeilenhöhe. Begrenze längere Texte auf etwa 65 Zeichen pro Zeile.
 
@@ -43,7 +51,7 @@ Fließtext braucht mindestens 4,5 zu 1, große Schrift und erforderliche grafisc
 
 | Komponente | Verhalten und Abnahme |
 | --- | --- |
-| Primär-, Sekundär-, Symbol- und Löschbutton | Blau mit dunkler Beschriftung, dezente Sekundärfläche, zugänglicher Name bei Symbolen, eindeutige rote Löschaktion mit Bestätigung. Mindestens 44 × 44px für wichtige Ziele. |
+| Primär-, Sekundär-, Symbol- und Löschbutton | Cyan mit dunkler Beschriftung, dezente Sekundärfläche, zugänglicher Name bei Symbolen, eindeutige rote Löschaktion mit Bestätigung. Mindestens 44 × 44px für wichtige Ziele. |
 | Navigation, Karten und Badges | Semantische Links und Überschriften, präzise Ziele. Keine verschachtelten Buttons. Status wie „Nur ich“, „Entwurf“ oder „Veröffentlicht“ lesbar ausschreiben. |
 | Eingabe, Auswahl, Checkbox, Switch | Dauerhafte Labels, Pflichtfelder und optionale Angaben kennzeichnen. Native Eingabetypen bevorzugen. Hilfen und konkrete Fehler über aria-describedby verbinden. Ein Switch wirkt sofort. |
 | Dialog und Bottom Sheet | Gleicher Inhalt in angepasster Größe. Titel zuordnen, Fokus hinein und nach Schließen zurück führen. Escape, sichtbares Schließen, Schutz ungespeicherter Änderungen und erreichbare Tastaturaktionen prüfen. |
@@ -64,11 +72,11 @@ Alle interaktiven Varianten benötigen Standard-, Hover-, Tastaturfokus-, Druck-
 
 ## Implementierter Stand der Referenz
 
-Die [interaktive Dokumentation](reference/index.html) zeigt fünf Kapitel. Ihre Kapitelnavigation ist eine Dokumentnavigation, die spätere mobile App erhält eine eigene Hauptnavigation. Das Bild der Alpen dient als dekoratives Titelbild der Dokumentation. Das Zeichen aus Buch und Bergsilhouette steht zusammen mit der Wortmarke. Die Symbole folgen einem 24er-Raster mit abgerundeten Linienenden.
+Die [interaktive Dokumentation](reference/index.html) zeigt fünf Kapitel. Ihre Kapitelnavigation ist eine Dokumentnavigation, die spätere mobile App erhält eine eigene Hauptnavigation. Das Bild der Alpen dient als dekoratives Titelbild der Dokumentation. Die Symbole folgen einem 24er-Raster mit abgerundeten Linienenden.
 
 - `.wrap` begrenzt die Dokumentation auf 1120px. `.swatches` und `.caption` gruppieren Farbfelder mit Wert und Kopieraktion. `.switch` bezeichnet hier eine segmentierte Einfachauswahl mit aria-pressed.
 - `.btn`, `.primary` und `.danger` bilden sekundäre, primäre und destruktive Aktionen ab. `.panel`, `.fields` und `.check` gruppieren zusammengehörige native Eingaben. `.badges` zeigt den Übertragungsstatus.
 - Das native `dialog` erscheint unten auf dem Telefon und zentriert ab 36rem. `#notice` meldet kurze Bestätigungen, `#hint` hält Eingabefehler am Feld sichtbar. Die beispielhaften Interaktionen in [guide.js](reference/guide.js) ändern ausschließlich die aktuelle Darstellung.
-- [guide.css](reference/guide.css) enthält die Darstellung dieser Beispiele. Die Tokenwerte stammen aus der gemeinsamen CSS-Datei. Stahlblau erreicht auf der Hover-Fläche nur 2,57 zu 1 und darf dort für keine bedeutungstragende Grafik verwendet werden.
+- [guide.css](reference/guide.css) enthält die Darstellung dieser Beispiele. Die Tokenwerte stammen aus der gemeinsamen CSS-Datei.
 
 Der Komponentenvertrag beschreibt zusätzlich die für die spätere App erforderlichen Elemente. Die Beispiele der Referenz bilden daraus eine Auswahl.

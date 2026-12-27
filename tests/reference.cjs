@@ -2,7 +2,7 @@ const assert = require('node:assert/strict')
 const { chromium, webkit } = require('playwright')
 const { existsSync } = require('node:fs')
 
-const sizes = [[320,568],[375,812],[390,844],[393,852],[402,874],[430,932],[768,1024],[1440,900],[844,390],[568,320],[1024,768]]
+const sizes = [[320,568],[375,812],[390,844],[393,852],[402,874],[430,932],[768,1024],[1440,900],[844,390],[568,320],[576,768],[1024,768]]
 const url = process.env.GUIDE_URL || 'http://127.0.0.1:4182'
 async function check(engine, executablePath) {
   const browser = await engine.launch({executablePath})
@@ -12,7 +12,13 @@ async function check(engine, executablePath) {
     page.on('pageerror', e => errors.push(e.message))
     page.setDefaultTimeout(4000)
     await page.goto(url)
-    assert.equal(await page.locator('#base button').count(), 6)
+    assert.deepEqual(await page.locator('#base code').allTextContents(), ['#020306','#7CE6FC','#FC36BE'])
+    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#020306')
+    assert.equal(await page.locator('.brand img, .assets img').evaluateAll(imgs =>
+      imgs.length === 4 && imgs.every(img => img.complete && img.naturalWidth > 0)), true)
+    assert.equal(await page.locator('body').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(2, 3, 6)')
+    assert.equal(await page.locator('nav [aria-current]').evaluate(el => getComputedStyle(el).color), 'rgb(124, 230, 252)')
+    assert.equal(await page.locator('nav [aria-current]').evaluate(el => getComputedStyle(el).borderBottomColor), 'rgb(252, 54, 190)')
     for (const [width, height] of sizes) {
       await page.setViewportSize({width,height})
       for (const link of await page.locator('nav a').all()) {
@@ -37,9 +43,9 @@ async function check(engine, executablePath) {
     await page.setViewportSize({width:320,height:568})
     await page.click('[href="#farben"]')
     await page.click('text=RGB')
-    assert.equal(await page.locator('#base code').first().textContent(), 'rgb(17, 18, 18)')
+    assert.equal(await page.locator('#base code').first().textContent(), 'rgb(2, 3, 6)')
     await page.click('text=CSS')
-    assert.equal(await page.locator('#base code').first().textContent(), 'var(--bg)')
+    assert.equal(await page.locator('#base code').first().textContent(), 'var(--primary)')
     await page.locator('#base button').first().click()
     await page.locator('#notice').waitFor()
     await page.click('[href="#komponenten"]')
@@ -60,7 +66,8 @@ async function check(engine, executablePath) {
     await page.click('dialog .danger')
     await page.waitForFunction(() => document.querySelector('#plan').value === '')
     assert.equal(await page.inputValue('#visibility'),'Mitreisende')
-    for (const path of ['tokens.css','UI_UX_DESIGN_GUIDELINES.md']) {
+    await page.click('[href="#farben"]')
+    for (const path of ['tokens.css','UI_UX_DESIGN_GUIDELINES.md','mark.svg','wordmark.svg']) {
       const [download] = await Promise.all([page.waitForEvent('download'),page.click(`a[href="${path}"]`)])
       assert.equal(download.suggestedFilename(),path)
       assert.equal(await download.failure(),null)

@@ -16,9 +16,9 @@ a, .btn, .check, .actions, .bar, .heading, .edition, .badges span {
 }
 .bar, .heading { justify-content: space-between; flex-wrap: wrap }
 .bar { padding-block: var(--s3); font-weight: 600 }
-.brand { font-size: 1.1rem; letter-spacing: -.04em }
-.brand em { color: var(--active); font-style: normal }
-.brand img { width: 32px }
+.brand img { height: auto }
+.mark { width: 32px }
+.wordmark { width: clamp(132px, 40vw, 164px) }
 .actions, nav { font-size: var(--label); font-weight: 550; color: var(--muted); flex-wrap: wrap }
 .actions a { justify-content: center }
 .bar .actions { gap: var(--s1) }
@@ -29,7 +29,7 @@ a, .btn, .check, .actions, .bar, .heading, .edition, .badges span {
 }
 .btn { justify-content: center; border-color: var(--line); font-weight: 600 }
 .bar .btn { padding-inline: var(--s2) }
-.primary { background: var(--primary); color: var(--ink); border-color: transparent }
+.primary { background: var(--secondary); color: var(--ink); border-color: transparent }
 button:disabled { opacity: .58; cursor: not-allowed }
 a, button { transition: background var(--ease), color var(--ease), transform var(--press), border-color var(--ease) }
 :focus-visible { outline: 3px solid var(--active); outline-offset: 3px }
@@ -41,27 +41,27 @@ i, svg { display: block; width: 19px; height: 19px; flex-shrink: 0 }
   border-radius: var(--radius); margin-top: var(--s6); overflow: hidden;
   padding: var(--s6); display: flex; align-items: start; flex-direction: column; justify-content: flex-end;
   min-height: 258px;
-  background: linear-gradient(0deg,#00101f 0%, #00101ff5 35%, #00101f99 60%, transparent 76%),
+  background: linear-gradient(0deg,var(--primary) 0%, color-mix(in srgb, var(--primary) 96%, transparent) 35%, color-mix(in srgb, var(--primary) 65%, transparent) 60%, transparent 76%),
     url(alpen.png) 78% top / auto 80% no-repeat, var(--ink);
   box-shadow: inset 0 0 0 1px #ffffff12;
 }
 .edition { font-size: var(--meta); color: var(--active); font-weight: 600; letter-spacing: .015em }
-.edition span { width: 7px; height: 7px; border-radius: 50%; background: currentColor }
+.edition span { width: 7px; height: 7px; border-radius: 50%; background: var(--highlight) }
 h1, h2, h3, p { margin: 0 }
 h1, h2, h3, strong { letter-spacing: -.032em; line-height: 1.2; font-weight: 650 }
 h1, .title { font-size: var(--title) }
 h1 { margin: var(--s2) 0 }
 p, footer, .list span, .meta { color: var(--muted) }
-.cover p { font-size: var(--label); color: #c3d9e6; max-width: 24rem }
+.cover p { font-size: var(--label); color: var(--muted); max-width: 24rem }
 nav { display: flex; border-bottom: 1px solid var(--line); padding-block: var(--s3) 0; column-gap: var(--s3) }
 nav a { flex: auto; justify-content: center; gap: 6px; border-bottom: 2px solid transparent; font-size: var(--meta) }
-nav a[aria-current] { color: var(--active); border-color: currentColor }
+nav a[aria-current] { color: var(--active); border-color: var(--highlight) }
 nav i { display: none }
 @media (max-width: 35.999rem) {
   nav { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: var(--s1); padding-block: var(--s3) }
   nav a { grid-column: span 2; border-radius: var(--small); overflow-wrap: anywhere; border: 0 }
   nav a:nth-child(n+4) { grid-column: span 3 }
-  nav a[aria-current] { background: var(--raised); box-shadow: inset 0 -2px currentColor }
+  nav a[aria-current] { background: var(--raised); box-shadow: inset 0 -2px var(--highlight) }
   .cover { padding-top: 116px }
 }
 #inhalt { outline: 0 }
@@ -105,7 +105,7 @@ label { font-size: var(--label); color: var(--muted) }
 input, select { display: block; width: 100%; margin-top: var(--s2); min-height: var(--tap); font-size: var(--body); min-width: 0 }
 .fields label { min-width: 0 }
 .check { margin-top: var(--s2); cursor: pointer; width: fit-content }
-.check input { width: 20px; min-height: 20px; margin: 0; accent-color: var(--primary) }
+.check input { width: 20px; min-height: 20px; margin: 0; accent-color: var(--secondary) }
 #hint, .danger { color: var(--error) }
 .ok { color: var(--success) }
 .wait { color: var(--warning) }
@@ -121,21 +121,43 @@ dialog[open] { animation: fade var(--slide) }
 dialog::backdrop { background: rgb(0 0 0 / 65%) }
 dialog .actions { justify-content: end; margin-top: var(--s6) }
 dialog button.btn[hidden] { display: none }
+#base, .assets { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3) }
+#base .caption i { display: block }
+.assets a {
+  flex-direction: column; justify-content: center; gap: 0;
+  border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+}
+.assets img { width: 78%; height: 84px; max-width: 340px; object-fit: contain; margin-block: var(--s6) }
+.assets span {
+  width: 100%; padding: var(--s4); display: flex; align-items: center; gap: var(--s2);
+  background: var(--surface); border-top: 1px solid var(--line); font-weight: 600;
+}
+.assets small, .assets i { color: var(--muted) }
+.assets small { font-size: var(--meta); font-weight: 400 }
+.assets i { margin-left: auto }
+@media (max-width: 35.999rem) {
+  #base button { flex-direction: row; align-items: stretch }
+  #base .paint { width: 28%; height: auto; border-right: 1px solid var(--line); border-bottom: 0 }
+}
 @media (min-width: 23rem) {
   .caption i { display: block }
   .switch button { min-width: 54px }
 }
 @media (min-width: 36rem) {
   .wrap { width: min(1120px, 100% - var(--s12)) }
-  .brand { font-size: 1.3rem }
-  .brand img { width: 40px }
-  .bar .actions { gap: var(--s6) }
+  .brand { gap: var(--s3) }
+  .mark { width: 40px }
+  .wordmark { width: 184px }
+  .bar .actions { gap: var(--s4) }
   .bar .actions span, .wide { display: block }
   .bar .btn { padding-inline: var(--s4) }
-  .cover { padding: var(--s8); justify-content: center; min-height: 220px; background: linear-gradient(90deg, #00101ff5, #00101ffa 21%, transparent 75%), url(alpen.png) 65% 50% / cover }
+  .cover { padding: var(--s8); justify-content: center; min-height: 220px; background-position: center, 65% 50%; background-size: cover }
   .cover p { font-size: var(--body) }
+  .cover { background-image: linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 75%, transparent) min(23rem, 64%), transparent 85%), url(alpen.png) }
   nav a { min-height: 56px; font-size: var(--label) }
   .swatches { grid-template-columns: repeat(3,minmax(0,1fr)) }
+  #base { grid-template-columns: repeat(3,minmax(0,1fr)) }
+  .assets { grid-template-columns: 1fr 2fr }
   #status, #radii { grid-template-columns: repeat(2,minmax(0,1fr)) }
   .fields { grid-template-columns: repeat(2,minmax(0,1fr)) }
   .list > div { grid-template-columns: minmax(12rem, 26%) 1fr }
@@ -143,32 +165,34 @@ dialog button.btn[hidden] { display: none }
 }
 @media (min-width: 48rem) {
   .bar { padding-block: var(--s4) }
+  .bar .actions { gap: var(--s6) }
   nav { padding-top: var(--s4); gap: var(--s6) }
   nav a { flex: none; gap: var(--s2); min-height: 60px }
   nav i { display: block }
   section { padding-top: var(--s8) }
   h2:not(:first-child) { margin-top: 40px }
   h2, .heading { margin-bottom: 20px }
-  .swatches { gap: var(--s4) }
+  .swatches, #base, .assets { gap: var(--s4) }
   #status, #radii { grid-template-columns: repeat(4,minmax(0,1fr)) }
   .panel, .list > div { padding: var(--s6) }
   .caption { padding: var(--s4) }
   .paint { height: 104px }
 }
 @media (min-width: 64rem) {
-  .cover { min-height: 248px; margin-top: var(--s8); padding: var(--s12); border-radius: var(--sheet); background-position: center 49% }
+  .cover { background-image: linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 92%, transparent) 23%, transparent 69%), url(alpen.png); min-height: 248px; margin-top: var(--s8); padding: var(--s12); border-radius: var(--sheet); background-position: center 49% }
   h1 { margin: var(--s3) 0 }
   nav { gap: 36px }
   nav a { font-size: .9375rem }
-  .swatches { grid-template-columns: repeat(6,minmax(0,1fr)) }
+  #surface { grid-template-columns: repeat(4,minmax(0,1fr)) }
   .caption b { font-size: .9375rem }
   .caption { padding-inline: var(--s3) }
 }
 @media (hover: hover) {
   a:hover, .switch button:hover { color: var(--text) }
   .btn:enabled:hover, a.btn:hover, .swatches button:hover { background: var(--hover); border-color: var(--control) }
-  .primary:enabled:hover { background: var(--active) }
-  .swatches button:hover svg { color: var(--active) }
+  .primary:enabled:hover { background: color-mix(in srgb, var(--secondary), white 22%) }
+  .assets a:hover { border-color: var(--control) }
+  .assets a:hover i, .swatches button:hover svg { color: var(--active) }
 }
 @media (prefers-reduced-motion: reduce) {
   button:enabled:active, .btn:active { transform: none }

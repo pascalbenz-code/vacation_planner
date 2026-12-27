@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#111212">
+  <meta name="theme-color" content="#020306">
   <title>Designsystem · my Travelbook</title>
   <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="tokens.css">
@@ -14,7 +14,10 @@
   <a class="skip" href="#inhalt">Zum Inhalt</a>
   <header>
     <div class="wrap bar">
-      <a href="./" class="brand"><img width="40" height="40" src="mark.svg" alt=""><span><em>my</em> Travelbook</span></a>
+      <a href="./" class="brand">
+        <img class="mark" width="40" height="44" src="mark.svg" alt="">
+        <img class="wordmark" width="184" height="26" src="wordmark.svg" alt="my Travelbook">
+      </a>
       <div class="actions">
         <a href="UI_UX_DESIGN_GUIDELINES.md" download aria-label="Richtlinien als Markdown herunterladen"><i data-icon="book"></i><span>Richtlinien</span></a>
         <a href="tokens.css" download class="btn" aria-label="CSS-Tokens herunterladen"><i data-icon="download"></i><span>Tokens laden</span></a>
@@ -23,7 +26,7 @@
   </header>
   <main class="wrap">
     <div class="cover">
-      <div class="edition"><span></span> Version 1.0</div>
+      <div class="edition"><span></span> Version 1.1</div>
       <h1>Designsystem</h1>
       <p>Die visuellen Grundlagen und interaktiven<br class="wide"> Komponenten von my Travelbook.</p>
     </div>
@@ -37,7 +40,7 @@
     <div id="inhalt" tabindex="-1">
       <section id="farben" aria-label="Farbwerte">
         <div class="heading">
-          <h2>Grundfarben</h2>
+          <h2>Markenfarben</h2>
           <div class="switch" role="group" aria-label="Farbformat">
             <button aria-pressed="true">HEX</button>
             <button aria-pressed="false">RGB</button>
@@ -45,9 +48,20 @@
           </div>
         </div>
         <div class="swatches" id="base"></div>
+        <h2>Logo und Schriftzug</h2>
+        <div class="assets">
+          <a href="mark.svg" download>
+            <img src="mark.svg" alt="" width="90" height="100">
+            <span>App-Logo <small>SVG</small><i data-icon="download"></i></span>
+          </a>
+          <a href="wordmark.svg" download>
+            <img src="wordmark.svg" alt="my Travelbook" width="340" height="49">
+            <span>Schriftzug <small>SVG</small><i data-icon="download"></i></span>
+          </a>
+        </div>
         <h2>Semantische Farben</h2>
         <div class="swatches" id="status"></div>
-        <h2>Oberflächen und Rahmen</h2>
+        <h2>Text, Oberflächen und Rahmen</h2>
         <div class="swatches" id="surface"></div>
         <p>Wähle ein Farbfeld, um seinen Wert im aktuellen Format zu kopieren.</p>
       </section>
@@ -124,7 +138,7 @@
       </section>
     </div>
   </main>
-  <footer class="wrap">my Travelbook · Designsystem 1.0</footer>
+  <footer class="wrap">my Travelbook · Designsystem 1.1</footer>
   <div id="notice" role="status"></div>
   <dialog aria-labelledby="subject">
     <h2 id="subject"></h2>

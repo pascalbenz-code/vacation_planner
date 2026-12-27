@@ -2,7 +2,7 @@
 
 [Designreferenz öffnen](https://vacationplanner-nine.vercel.app) · [Verbindliche UI/UX-Vorgaben](docs/UI_UX_DESIGN_GUIDELINES.md) · [CSS-Tokens](src/tokens.css) · [Technischer Entwurf](docs/ARCHITECTURE.md)
 
-Der erste Projektstand dokumentiert die Benutzeroberfläche der künftigen kollaborativen Reisetagebuch-App. In der Referenz lassen sich Farbwerte kopieren sowie Formulare, Statusmeldungen und Dialoge erproben. Sie enthält keine Benutzerkonten, Reisedaten oder schreibenden Schnittstellen. Alle Beispiele sind flüchtig.
+Der erste Projektstand dokumentiert die Benutzeroberfläche der künftigen kollaborativen Reisetagebuch-App. In der Referenz lassen sich Farbwerte kopieren, [App-Logo](docs/reference/mark.svg) und [Schriftzug](docs/reference/wordmark.svg) herunterladen sowie Formulare, Statusmeldungen und Dialoge erproben. Sie enthält keine Benutzerkonten, Reisedaten oder schreibenden Schnittstellen. Alle Beispiele sind flüchtig.
 
 ## Lokal starten
 
@@ -25,6 +25,6 @@ node tests/reference.cjs
 CHROMIUM=/usr/bin/chromium node tests/reference.cjs
 ```
 
-Die Tests prüfen fünf Kapitel, sichtbare Zielgrößen und horizontalen Überlauf in elf Fenstergrößen. Weitere Prüfungen betreffen Kopierfeedback, Formatwechsel, Formfehler, Dialoge, Escape, Fokusrückgabe und Downloads.
+Die Tests prüfen fünf Kapitel, sichtbare Zielgrößen und horizontalen Überlauf in zwölf Fenstergrößen. Weitere Prüfungen betreffen Kopierfeedback, Formatwechsel, Formfehler, Dialoge, Escape, Fokusrückgabe und Downloads.
 
-Der erste Prüflauf bestand in Chromium 156 mit emulierten Fenstergrößen und reduzierter Bewegung. WebKit, echte iPhones, Bildschirmtastatur, Screenreader und der spätere fachliche Ablauf sind noch offen. Das Ergebnis ist kein Nachweis vollständiger WCAG-Konformität.
+Version 1.1 bestand die 32 Kontrastprüfungen und den Browsertest in Chromium 156 mit emulierten Fenstergrößen und reduzierter Bewegung. Die Farb- und Markenänderung betrifft nur die öffentliche Referenz. Berechtigungen und Supabase bleiben unverändert. WebKit, echte iPhones, Bildschirmtastatur, Screenreader und der spätere fachliche Ablauf sind noch offen. Das Ergebnis ist kein Nachweis vollständiger WCAG-Konformität.

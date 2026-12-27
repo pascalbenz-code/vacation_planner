@@ -1,18 +1,19 @@
 /* CSS media queries use 48rem (tablet) and 64rem (desktop). */
 :root {
   color-scheme: dark;
-  --bg: #111212;
-  --surface: #191c1e;
-  --raised: #22272a;
-  --hover: #2a3338;
-  --line: #343c40;
-  --control: #718692;
+  --primary: #020306;
+  --secondary: #7ce6fc;
+  --highlight: #fc36be;
+  --bg: var(--primary);
+  --active: var(--secondary);
+  --ink: var(--primary);
+  --surface: #0e1117;
+  --raised: #171c24;
+  --hover: #202732;
+  --line: #2b333e;
+  --control: #758b99;
   --text: #fefefe;
-  --muted: #a2c0ce;
-  --primary: #31abe4;
-  --active: #59d3f9;
-  --steel: #1776a7;
-  --ink: #07171e;
+  --muted: #aec1ce;
   --success: #77dfb0;
   --warning: #ffce80;
   --error: #ff9898;

@@ -46,9 +46,9 @@ function notice(text) {
 const styles = getComputedStyle(document.documentElement)
 const token = key => styles.getPropertyValue('--' + key).trim()
 const groups = {
-  base: { bg: 'Anthrazit', text: 'Weiß', muted: 'Neutralblau', primary: 'Hauptblau', active: 'Cyan', steel: 'Stahlblau' },
+  base: { primary: 'Primärfarbe', secondary: 'Sekundärfarbe', highlight: 'Highlight' },
   status: { success: 'Erfolg', warning: 'Warnung', error: 'Fehler', info: 'Information' },
-  surface: { surface: 'Fläche', raised: 'Erhöht', hover: 'Hover', line: 'Trennlinie', control: 'Feldrahmen', ink: 'Aktionsschrift' }
+  surface: { text: 'Text', muted: 'Zusatztext', surface: 'Fläche', raised: 'Erhöht', hover: 'Hover', line: 'Trennlinie', control: 'Feldrahmen' }
 }
 const rgb = key => token(key).match(/[0-9a-f]{2}/gi).map(s => parseInt(s, 16))
 function swatches(format) {
@@ -99,8 +99,9 @@ function luminance(key) {
   }, 0)
 }
 for (const [fg, bg, name] of [
-  ['text', 'bg', 'Text auf Anthrazit'], ['muted', 'surface', 'Zusatztext auf Karten'],
-  ['active', 'bg', 'Aktive Navigation'], ['ink', 'primary', 'Beschriftung der Hauptaktion']
+  ['text', 'bg', 'Text auf Primärfarbe'], ['muted', 'surface', 'Zusatztext auf Karten'],
+  ['active', 'bg', 'Aktive Navigation'], ['ink', 'secondary', 'Beschriftung der Hauptaktion'],
+  ['highlight', 'bg', 'Highlight auf Primärfarbe']
 ]) {
   const [light, dark] = [luminance(fg), luminance(bg)].sort((a,b) => b-a)
   const ratio = ((light + .05) / (dark + .05)).toFixed(2).replace('.', ',')

@@ -13,11 +13,15 @@ function check(a,b,min=4.5) {
   assert.ok(ratio >= min, [a,b,ratio].join(' '))
   count++
 }
-for (const bg of ['bg','surface','raised','hover']) {
-  for (const fg of ['text','muted','active','primary','success','error','warning']) check(fg,bg)
+for (const bg of ['primary','surface','raised','hover']) {
+  for (const fg of ['text','muted','secondary','highlight','success','error','warning']) check(fg,bg)
   check('control',bg,3)
-  if (bg !== 'hover') check('steel',bg,3)
 }
-check('ink','primary')
-check('ink','active')
+for (const name of ['mark', 'wordmark']) {
+  const svg = readFileSync('docs/reference/' + name + '.svg', 'utf8')
+  for (const token of ['secondary', 'highlight']) {
+    const hex = css.match(new RegExp('--' + token + ': (#[0-9a-f]{6})', 'i'))[1]
+    assert.ok(svg.toLowerCase().includes(hex.toLowerCase()), name + ' missing ' + token)
+  }
+}
 console.log(count, 'contrast checks passed')
