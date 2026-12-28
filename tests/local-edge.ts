@@ -64,10 +64,15 @@ try{
  await call('upload',{},true,photo)
  await call('upload',{},true,photo)
  assert.equal(files.size,1)
- const data={id:entry,day,title:'Moment',kind:'story',visibility:'public',files:[{id}]}
+ const data={id:entry,day,title:'Moment',kind:'story',type:'Verpflegung',visibility:'public',files:[{id}],
+  cost:{amount:'12.50',currency:'EUR',payer:Deno.env.get('TEST_USER'),shared:true,people:[Deno.env.get('TEST_USER')]}}
  await call('save',{data})
  await call('file',{link},false,undefined,403)
  await call('publish',{data:{...data,version:1}})
+ const editor=await (await call('list')).json()
+ assert.equal(editor.trips[0].items[0].cost.euro,'12.50')
+ const guest=await (await call('list',{link},false)).json()
+ assert.equal(guest.trips[0].items[0].cost,undefined)
  const response=await call('file',{link},false)
  assert.equal(response.headers.get('content-type'),'image/png')
  assert.deepEqual(new Uint8Array(await response.arrayBuffer()),bytes)

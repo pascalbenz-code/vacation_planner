@@ -1,5 +1,5 @@
 import React,{useState} from 'react'
-import {Star,BookOpen,MapPin,Camera,Plus,Pencil,Bookmark,Send,ArrowUp,ArrowDown,MessageCircle,CheckCircle,Printer,ArrowLeft,ArrowRight} from 'lucide-react'
+import {Star,BookOpen,MapPin,Lightbulb,Plus,Pencil,Bookmark,Send,ArrowUp,ArrowDown,MessageCircle,CheckCircle,Printer,ArrowLeft,ArrowRight} from 'lucide-react'
 import {api,saveItem,uuid,link,byDay,dayLabel,shift,go,tripPath} from './client'
 import {useBook,Button,Field,Media,Check,Sheet,Empty,Feedback} from './ui'
 import {visibilityNames} from './Editor'
@@ -31,6 +31,7 @@ export function Entry({t,e,feed=false,plans}){
  <div className="row compact">
  {feed&&<button className="inline" onClick={()=>go(tripPath(t,'tag',e.day))}>{t.title}</button>}
  <small>{stop?'Stopp':story?e.published?'Veröffentlicht':'Entwurf':e.type}</small>
+ {story&&e.type&&<small>{e.type}</small>}
  {edit&&<small className="badge">{visibilityNames[e.visibility]}</small>}
  {e.highlight&&<Star className="pink" size={18}/>}
  </div>
@@ -74,15 +75,12 @@ export function Journal({t,tab,day}){
  const show=e=><Entry key={e.id} e={e} t={t} plans={e.kind==='plan'&&!search?all.filter(p=>p.kind==='plan'):undefined}/>
  return <div className="stack">
  {tab==='tag'?<>
- <div className="row between">
+ <div className="day-navigation">
  <Button icon={ArrowLeft} disabled={day<=t.start} label="Vorheriger Tag" onClick={()=>jump(shift(day,-1))}/>
  <label className="day">Tag {Math.round((Date.parse(day)-Date.parse(t.start))/86400000)+1} · {dayLabel(day,{weekday:'long'})}
  <input aria-label="Reisetag" type="date" min={t.start} max={t.end} value={day} onChange={e=>{const d=e.target.value;if(d>=t.start&&d<=t.end)jump(d)}}/></label>
+ <a className="day-idea" aria-label="Ideen anzeigen" href={'#/'+tripPath(t,'ideen',day)}><Lightbulb size={20}/>Idee</a>
  <Button icon={ArrowRight} disabled={day>=t.end} label="Nächster Tag" onClick={()=>jump(shift(day,1))}/>
- </div>
- <div className="row">
- {t.editor&&<Button styleName="primary" icon={Camera} onClick={()=>add('quick')}>Schnelleintrag</Button>}
- <a className="btn" href={'#/'+tripPath(t,'ideen',day)}>Ideen</a>
  </div>
  </>:<div className="row between"><h2>{ideas?'Ideen ohne Datum':stops?'Stationen':'Reisechronik'}</h2>
  {t.editor&&(ideas||stops)&&<Button styleName="primary" icon={Plus} onClick={()=>add(ideas?'plan':'stop')}>{ideas?'Idee':'Stopp'}</Button>}

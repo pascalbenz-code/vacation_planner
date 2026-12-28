@@ -1,6 +1,6 @@
 import React,{useState,useEffect,useRef,useCallback,lazy,Suspense} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Plane,Newspaper,Map,CalendarDays,Wallet,Plus,ChevronRight,Settings,Users,LogOut,RefreshCw,WifiOff,Camera,Trash2,Bell,BookOpen} from 'lucide-react'
+import {Plane,Newspaper,Map,CalendarDays,Wallet,Plus,ChevronRight,Settings,Users,LogOut,RefreshCw,WifiOff,Camera,Trash2,Bell,BookOpen,Lightbulb} from 'lucide-react'
 import {auth,emailConfirmationCallback,api,today,dayLabel,go,link,tripPath,queue,sync,get,set,del} from './client'
 import {Book,Brand,Button,Empty,Feedback,Media,Sheet,useBook} from './ui'
 import {Editor,Access} from './Editor'
@@ -48,9 +48,10 @@ function BottomNav({t,tab,day,mode}){
  <button ref={trigger} type="button" className="create-trigger" aria-expanded={creating} aria-controls={creating?'create-actions':undefined}
   onClick={()=>show(!creating)}><Plus size={21}/>Erstellen</button>
  {creating&&<div className="stack create-actions" id="create-actions" role="group" aria-label="Eintrag erstellen">
-  {[['plan','Plan',CalendarDays],['story','Erlebnis',BookOpen]].map(([kind,label,icon])=><Button key={kind} icon={icon} onClick={()=>{
+  {[['plan','Plan',CalendarDays],['story','Erlebnis',BookOpen],['idea','Idee',Lightbulb],['expense','Ausgabe',Wallet]].map(([kind,label,icon])=><Button key={kind} icon={icon} onClick={()=>{
+   trigger.current.focus()
    show(false)
-   open({kind,t,day:kind==='plan'&&tab==='ideen'?null:day})
+   open({kind:kind==='idea'?'plan':kind,t,day:kind==='idea'?null:day})
   }}>{label}</Button>)}
  </div>}
  </div>}

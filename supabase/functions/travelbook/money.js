@@ -3,6 +3,19 @@ import Decimal from 'decimal.js'
 export const categories = ['Unterkunft','An- und Abreise','Transport vor Ort','Essen und Getränke','Aktivitäten und Eintritte','Einkäufe','Reisevorbereitung','Sonstiges']
 export const planTypes = ['Transfer','Unterkunft','Aktivität','Verpflegung']
 
+export function categoryOptions(trip){
+  const used=trip?.items?.map(entry=>entry.kind==='expense'?entry.category:entry.type)||[]
+  return [...new Set([...planTypes,...(trip?.planTypes||[]),...used.filter(Boolean)])]
+}
+
+export function entryCost(entry){
+  if(entry.cost)return entry.cost
+  if(entry.kind==='plan'&&Number(entry.estimate)>0){
+    return {...convert(entry.estimate,'EUR',{currency:'EUR',rate:'1'}),planned:true,people:[]}
+  }
+  return null
+}
+
 export function stopCurrency(trip, stop) {
   const fx = stop?.data?.fx ?? stop?.fx
   return trip.fx.perStop && fx ? fx : trip.fx
@@ -17,7 +30,7 @@ export function expenseProfile(trip, stops, expense) {
 
 export function budgetBreakdown(budget, items, plans) {
   const spent = new Decimal(total(items))
-  const planned = plans.reduce((sum, e) => sum.plus(e.estimate || 0), new Decimal(0))
+  const planned = new Decimal(total(plans))
   const delta = new Decimal(budget).minus(spent).minus(planned)
   return {
     spent: spent.toFixed(2), planned: planned.toFixed(2),

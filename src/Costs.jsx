@@ -1,6 +1,6 @@
 import React,{useState} from 'react'
 import {Plus,Wallet} from 'lucide-react'
-import {budgetBreakdown,settle,total,split} from '../supabase/functions/travelbook/money'
+import {budgetBreakdown,entryCost,settle,total,split} from '../supabase/functions/travelbook/money'
 import {api,money,dayLabel,byDay} from './client'
 import {useBook,Button,Empty,Field,Sheet,Feedback} from './ui'
 
@@ -28,13 +28,13 @@ const chartColors=[
  'var(--error)','var(--chart-purple)','var(--chart-blue)','var(--chart-orange)'
 ]
 
-function BudgetChart({t,items}){
+function BudgetChart({t,items,planned}){
  const groups=Object.entries(Object.groupBy(items,e=>e.category))
- const {spent,planned,available,excess}=budgetBreakdown(t.budget,items,t.items.filter(e=>e.kind==='plan'))
+ const budget=budgetBreakdown(t.budget,items,planned)
  const parts=groups.map(([label,rows],i)=>({label,value:total(rows),color:chartColors[i%chartColors.length]}))
  parts.push(
-  {label:'Verplant',value:planned,color:'var(--chart-planned)'},
-  {label:'Freies Budget',value:available,color:'var(--control)'}
+  {label:'Verplant',value:budget.planned,color:'var(--chart-planned)'},
+  {label:'Freies Budget',value:budget.available,color:'var(--control)'}
  )
  const chartTotal=parts.reduce((sum,p)=>sum+Number(p.value),0)
  let cursor=0
@@ -49,29 +49,44 @@ function BudgetChart({t,items}){
  </div>
  <div className="stack budget-legend">
  <span className="row between"><b>Budget</b><strong>{money(t.budget)}</strong></span>
- <span className="row between"><b>Istkosten</b><strong>{money(spent)}</strong></span>
+ <span className="row between"><b>Istkosten</b><strong>{money(budget.spent)}</strong></span>
  <ul aria-label="Budget nach Kategorie">
  {parts.map(({label,value,color})=><li className="row between" key={label}>
   <span><i style={{background:color}}/>{label}</span><b>{money(value)}</b>
  </li>)}
  </ul>
- {Number(excess)>0&&<strong className="budget-excess">{Number(spent)>Number(t.budget)?'Über dem Budget':'Über Budget verplant'} · {money(excess)}</strong>}
+ {Number(budget.excess)>0&&<strong className="budget-excess">{Number(budget.spent)>Number(t.budget)?'Über dem Budget':'Über Budget verplant'} · {money(budget.excess)}</strong>}
  </div>
  </div>
+}
+function CostSubtotal({items}){
+ const actual=items.filter(e=>!e.planned)
+ const planned=items.filter(e=>e.planned)
+ return <strong>{actual.length>0&&money(total(actual))}
+ {actual.length>0&&planned.length>0&&' · '}
+ {planned.length>0&&<span className="planned-amount">{money(total(planned))} geplant</span>}</strong>
 }
 
 export default function Costs({t,day}){
  const {open}=useBook()
- const items=t.items.filter(e=>e.kind==='expense').sort(byDay)
+ const items=t.items.flatMap(entry=>{
+  if(entry.kind==='expense')return [{...entry,entry}]
+  const cost=entryCost(entry)
+  return cost?[{...cost,id:entry.id,day:entry.day,title:entry.title,category:entry.type,entry}]:[]
+ }).sort(byDay)
+ const actual=items.filter(e=>!e.planned),planned=items.filter(e=>e.planned)
  const name=id=>t.people.find(p=>p.id===id)?.name||'Ehemaliges Mitglied'
- const byDate=Object.groupBy(items,e=>e.tripWide?'Reiseweit':e.day)
- const pay=settle(items),hasBudget=t.budget!=null
+ const byDate=Object.groupBy(items,e=>e.tripWide?'Reiseweit':e.day||'Ohne Datum')
+ const pay=settle(actual),hasBudget=t.budget!=null
  return <div className="stack">
  <div className="row between"><h1>Kostenmonitor</h1>
  <Button icon={Plus} styleName="primary" onClick={()=>open({kind:'expense',t,day})}>Ausgabe</Button></div>
  <section className="panel stack">
  <div className="row between"><h2>Budget</h2><Button onClick={()=>open({kind:'budget',t})}>{hasBudget?'Budget bearbeiten':'Budget festlegen'}</Button></div>
- {hasBudget?<BudgetChart t={t} items={items}/>:<div className="row between"><span>Gesamtkosten</span><strong>{money(total(items))}</strong></div>}
+ {hasBudget?<BudgetChart t={t} items={actual} planned={planned}/>:<>
+ <div className="row between"><span>Istkosten</span><strong>{money(total(actual))}</strong></div>
+ {planned.length>0&&<div className="row between"><span>Verplant</span><strong>{money(total(planned))}</strong></div>}
+ </>}
  </section>
  {!items.length?<Empty icon={Wallet} title="Noch keine Ausgaben"/>:<>
  {pay.length>0&&<section className="stack"><h2>Kostenausgleich</h2>
@@ -79,13 +94,14 @@ export default function Costs({t,day}){
  </section>}
  <h2>Einzelpositionen</h2>
  {Object.entries(byDate).map(([key,rows])=><details open className="cost-group panel" key={key}>
- <summary><span>{key==='Reiseweit'?key:dayLabel(key)}</span><strong>{money(total(rows))}</strong></summary>
+ <summary><span>{rows[0].day&&!rows[0].tripWide?dayLabel(key):key}</span><CostSubtotal items={rows}/></summary>
  {Object.entries(Object.groupBy(rows,e=>e.category)).map(([category,expenses])=><details open className="cost-category" key={category}>
- <summary><span>{category}</span><strong>{money(total(expenses))}</strong></summary>
- {expenses.map(e=><button key={e.id} className="cost-item stack left" onClick={()=>open({t,kind:'expense',item:e})}>
+ <summary><span>{category}</span><CostSubtotal items={expenses}/></summary>
+ {expenses.map(e=><button key={e.id} className="cost-item stack left" onClick={()=>open({t,kind:e.entry.kind,item:e.entry,fromCosts:true})}>
   <span className="row between"><b>{e.title}</b><strong>{money(e.euro)}</strong></span>
+  {e.planned&&<small className="planned-amount">Geplant</small>}
   {e.fx.currency!=='EUR'&&<small>{money(e.local,e.fx.currency)} = {money(e.euro)}</small>}
-  <small>{e.payer?'Bezahlt von '+name(e.payer):'Zahler offen'} · {e.shared?'Gemeinsam':'Persönlich'}</small>
+  <small>{e.payer?(e.planned?'Vorgesehen für ':'Bezahlt von ')+name(e.payer):'Zahler offen'} · {e.shared?'Gemeinsam':'Persönlich'}</small>
   {e.shared&&<small>{split(e).map(x=>name(x.id)+' '+money(x.amount)).join(' · ')||'Beteiligte offen'}</small>}
  </button>)}
  </details>)}

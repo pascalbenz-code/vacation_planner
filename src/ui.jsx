@@ -1,5 +1,5 @@
 import React,{createContext,useContext,useId,useState,useEffect,useRef} from 'react'
-import {X,LoaderCircle,MapPin,ImageOff} from 'lucide-react'
+import {X,LoaderCircle,MapPin,ImageOff,Play,Share} from 'lucide-react'
 import {api,link} from './client'
 export const Book=createContext(null)
 export const useBook=()=>useContext(Book)
@@ -22,30 +22,67 @@ export function Field({label,value,onChange,options,...props}){
  return <label><span id={id}>{label}</span>{options?<select {...common}>{options.map(o=>{const [key,label]=Array.isArray(o)?o:[o,o];return <option key={key} value={key}>{label}</option>})}</select>:props.rows?<textarea {...common}/>:<input {...common}/>}</label>
 }
 export function Check({value,onChange,children}){return <label className="check"><input type="checkbox" checked={!!value} onChange={e=>onChange(e.target.checked)}/>{children}</label>}
+function AttachmentViewer({photo,video,name,alt,close}){
+ const viewer=useRef(),download=useRef(),title=useId()
+ useEffect(()=>{
+  const dialog=viewer.current
+  dialog.showModal()
+  return ()=>dialog.close()
+ },[])
+ function dismiss(){
+  viewer.current.close()
+  close()
+ }
+ async function save(){
+  const file=new File([photo.blob],name,{type:photo.blob.type})
+  const share={files:[file]}
+  if(navigator.share&&navigator.canShare?.(share)){
+   try{await navigator.share(share);return}
+   catch(error){if(error.name==='AbortError')return}
+  }
+  download.current?.click()
+ }
+ return <dialog className="attachment-viewer" aria-labelledby={title} ref={viewer} onCancel={event=>{event.preventDefault();dismiss()}}>
+  <div className="attachment-toolbar">
+   <Button label="Vorschau schließen" icon={X} styleName="ghost" onClick={dismiss}/>
+   <h2 id={title}>{name}</h2>
+   <Button label="Datei sichern" icon={Share} styleName="ghost" onClick={save}/>
+   <a ref={download} href={photo.src} download={name} hidden/>
+  </div>
+  {video?<video src={photo.src} playsInline controls aria-label={alt||name}/>:<img src={photo.src} alt={alt||name}/>}
+ </dialog>
+}
 export function Media({file,trip,entry,alt,large=false,actions=false}){
- const [src,setSrc]=useState(null)
+ const [photo,load]=useState(null),[view,show]=useState(false)
  const host=useRef(),share=link()
  useEffect(()=>{
   let url,live=true
-  setSrc(null)
+  load(null)
   const obs=new IntersectionObserver(async ([e])=>{
    if(!e.isIntersecting)return
    obs.disconnect()
    try{
     const blob=file.blob||await api({action:'file',trip,entry,id:file.id,link:share})
-    if(live){url=URL.createObjectURL(blob);setSrc(url)}
-   }catch{if(live)setSrc(false)}
+    if(live){url=URL.createObjectURL(blob);load({src:url,blob})}
+   }catch{if(live)load(false)}
   },{rootMargin:'200px'})
   obs.observe(host.current)
   return ()=>{live=false;obs.disconnect();if(url)URL.revokeObjectURL(url)}
  },[file.id,file.blob,trip,entry,share])
  const extension={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4','video/webm':'webm'}[file.mime]||'bin'
  const name=file.name||file.blob?.name||'Anhang.'+extension
+ const video=file.mime.startsWith('video')
+ const Preview=actions?'button':'div'
+ const trigger=actions?{type:'button',disabled:!photo,'aria-label':'Vorschau öffnen: '+name,onClick:()=>show(true)}:{}
  return <>
- <div ref={host} className={'media '+(large?'large':'')}>{src===null?<LoaderCircle className="spin"/>:!src?<ImageOff aria-label="Datei nicht verfügbar"/>:file.mime.startsWith('video')?<video src={src} playsInline controls aria-label={alt}/>:<img src={src} alt={alt}/>}</div>
- {actions&&src&&<div className="row compact media-actions">
-  <a className="btn ghost" href={src} target="_blank" rel="noopener noreferrer" aria-label={name+' öffnen'}>Öffnen</a>
-  <a className="btn ghost" href={src} download={name} aria-label={name+' herunterladen'}>Herunterladen</a>
- </div>}
+ <Preview ref={host} className={'media '+(large?'large':'')} {...trigger}>
+  {photo===null?<LoaderCircle className="spin"/>:!photo?<ImageOff aria-label="Datei nicht verfügbar"/>:video?
+   <><video src={photo.src} playsInline preload="metadata" controls={!actions} aria-hidden={actions||undefined} aria-label={alt}/>
+   {actions&&<span className="media-play" aria-hidden="true"><Play size={22}/></span>}</>:<img src={photo.src} alt={actions?'':alt}/>}
+ </Preview>
+ {actions&&photo&&view&&<AttachmentViewer photo={photo} name={name} alt={alt} video={video} close={()=>{
+  show(false)
+  host.current?.focus({preventScroll:true})
+ }}/>}
  </>
 }

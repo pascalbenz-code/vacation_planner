@@ -2,32 +2,37 @@ import React,{useEffect,useRef,useState} from 'react'
 import {Camera,X,Star,LocateFixed,Trash2,Send,Link2,UserPlus} from 'lucide-react'
 import {api,saveItem,uuid,enqueue,go,today,tripPath,money,link} from './client'
 import {Button,Field,Check,Sheet,Media,Feedback,useBook} from './ui'
-import {categories,convert,expenseProfile,planTypes,stopCurrency} from '../supabase/functions/travelbook/money.js'
+import {categoryOptions,convert,entryCost,expenseProfile,stopCurrency} from '../supabase/functions/travelbook/money.js'
 import {Fx} from './Currency'
 
 const labels={plan:'Plan',story:'Erlebnis',quick:'Schnelleintrag',expense:'Ausgabe',stop:'Stopp',trip:'Reise'}
 export const visibilityNames={team:'Mitreisende',public:'Public · Alle mit Lesefreigabe',private:'Nur ich'}
 const decimal=v=>v.replace(',','.')
-function ExpenseFields({d,patch,field,t,original}){
+function ExpenseFields({d,patch,t,original}){
  const stops=t.items.filter(e=>e.kind==='stop')
  const multiple=new Set([t.fx.currency,...stops.map(s=>stopCurrency(t,s).currency)]).size>1
- const keep=original.version&&!d.resetRate
+ const keep=original?.fx&&!d.resetRate
  const fx=keep?original.fx:expenseProfile(t,stops,d)
  const curr=fx.currency
  let amount
  try{if(d.amount)amount=convert(d.amount,d.currency,fx)}catch{}
- const participants=t.people.map(p=>[p.id,p.name])
+ const participants=new Map(t.people.map(p=>[p.id,p.name]))
+ for(const id of [original?.payer,...(original?.people||[])].filter(Boolean)){
+  if(!participants.has(id))participants.set(id,'Ehemaliges Mitglied')
+ }
+ const people=[...participants]
  return <>
- <Check value={d.tripWide} onChange={v=>patch({tripWide:v})}>Reiseweit · keinem Tag zuordnen</Check>
- {field('category','Kategorie',{options:categories})}
+ <Check value={d.tripWide} onChange={tripWide=>patch({
+  tripWide,...(!keep&&!d.stop?{currency:'EUR'}:{})
+ })}>Reiseweit · keinem Tag zuordnen</Check>
  {multiple&&<Field label="Währung zum Stopp" value={d.stop||''} options={ [['','Automatisch · '+expenseProfile(t,stops,{...d,stop:null}).currency],...stops.map(s=>[s.id,s.title+' · '+s.day+' · '+stopCurrency(t,s).currency])] } onChange={stop=>patch({stop,currency:'EUR',resetRate:true})}/>}
  {keep&&fx.currency!==expenseProfile(t,stops,d).currency&&<Button onClick={()=>patch({resetRate:true,currency:'EUR'})}>Aktuelle Reisewährung übernehmen</Button>}
- <div className="pair">{field('amount','Betrag',{inputMode:'decimal',required:true,onChange:v=>patch({amount:decimal(v)})})}
- {field('currency','Eingabewährung',{options:curr==='EUR'?['EUR']:['EUR',curr]})}</div>
+ <div className="pair"><Field label="Betrag" value={d.amount} inputMode="decimal" required onChange={v=>patch({amount:decimal(v)})}/>
+ <Field label="Eingabewährung" value={d.currency} options={curr==='EUR'?['EUR']:['EUR',curr]} onChange={currency=>patch({currency})}/></div>
  {amount&&curr!=='EUR'&&<output className="notice">{money(amount.local,curr)} = {money(amount.euro)}</output>}
- {field('payer','Bezahlt von',{options:[['','Keine Angabe'],...participants]})}
+ <Field label="Bezahlt von" value={d.payer} options={[['','Keine Angabe'],...people]} onChange={payer=>patch({payer})}/>
  <Check value={d.shared} onChange={v=>patch({shared:v,people:v?t.people.map(p=>p.id):[]})}>Gemeinsam abrechnen</Check>
- {d.shared&&<fieldset><legend>Beteiligte · gleiche Anteile</legend>{participants.map(([id,n])=><Check key={id} value={d.people.includes(id)} onChange={v=>patch({people:v?[...d.people,id]:d.people.filter(x=>x!==id)})}>{n}</Check>)}</fieldset>}
+ {d.shared&&<fieldset><legend>Beteiligte · gleiche Anteile</legend>{people.map(([id,n])=><Check key={id} value={d.people.includes(id)} onChange={v=>patch({people:v?[...d.people,id]:d.people.filter(x=>x!==id)})}>{n}</Check>)}</fieldset>}
  </>
 }
 function storedDraft(key,fallback){
@@ -53,21 +58,25 @@ function TripProgress({name,saved,onContinue}){
 export function Editor({modal}){
  const {run,uid,busy,close,limits,syncNow,error,refresh,trips}=useBook()
  const {kind,t,item,day}=modal
+ const isTrip=kind==='trip',story=kind==='story',plan=kind==='plan',quick=kind==='quick',expense=kind==='expense'
  const draft=kind==='trip'&&!item?'travelbook:trip-draft:'+uid:null
+ const [originalCost]=useState(()=>item&&entryCost(item))
  const [initial]=useState(()=>storedDraft(draft,{
   id:uuid(),kind:kind==='quick'?'story':kind,title:'',day:day===undefined?t?.start:day,
   start:today(),end:today(),until:day||t?.start,fx:kind==='stop'&&t?.fx.perStop&&t.items.some(e=>e.kind==='stop')?{currency:'',rate:''}:t?.fx||{currency:'EUR',rate:'1',perStop:false},
   type:'Aktivität',visibility:['quick','story'].includes(kind)?'public':'team',files:[],
-  category:categories[0],currency:'EUR',people:[],...item
+  category:'Aktivität',currency:'EUR',people:[],...item,
+  cost:{currency:'EUR',people:[],...originalCost}
  }))
  const [d,update]=useState(initial),[warning,warn]=useState(''),[progress,advance]=useState(null)
  const [customType,setCustomType]=useState(false)
+ const [withCosts,setWithCosts]=useState(!!originalCost)
  useEffect(()=>{if(d!==initial&&!progress)storeDraft(draft,d)},[d,draft,initial,progress])
  const patch=value=>update(old=>({...old,...value}))
  const patchFx=value=>update(old=>({...old,fx:{...old.fx,...value}}))
+ const patchCost=value=>update(old=>({...old,cost:{...old.cost,...value}}))
  const field=(k,label,options={})=><Field label={label} value={d[k]} onChange={v=>patch({[k]:v})} {...options}/>
- const isTrip=kind==='trip',story=kind==='story',plan=kind==='plan',quick=kind==='quick'
- const dateProps={type:'date',required:true,min:d.tripWide?undefined:t?.start,max:d.tripWide?undefined:t?.end}
+ const dateProps={type:'date',required:true,min:expense&&d.tripWide?undefined:t?.start,max:expense&&d.tripWide?undefined:t?.end}
  async function submit(event){
   event.preventDefault()
   const action=event.nativeEvent.submitter?.value||'save'
@@ -76,7 +85,7 @@ export function Editor({modal}){
   if(quick&&!d.body?.trim()&&!d.files.length)return warn('Bitte Text oder ein Foto hinzufügen.')
   await run(async()=>{
    if(quick){
-    await enqueue(uid,t.id,{...d,title:d.body?.trim().split('\n')[0].slice(0,100)||'Fotomoment'})
+    await enqueue(uid,t.id,{...d,cost:undefined,title:d.body?.trim().split('\n')[0].slice(0,100)||'Fotomoment'})
     await syncNow()
    }else if(isTrip){
     if(draft)advance('saving')
@@ -92,12 +101,14 @@ export function Editor({modal}){
      return
     }
    }else{
-    const data=kind==='expense'?{...d,useTrip:undefined}:plan?{...d,addType:customType}:d
+    const data={...d,addType:customType,cost:undefined}
+    if(expense)data.useTrip=undefined
+    if(plan||story)data.cost=withCosts?{...d.cost,confirmActual:story&&action!=='withdraw'}:null
     await saveItem(t.id,data,action)
    }
    close()
    if(isTrip)go('reise/'+d.id+'/tag/'+d.start)
-   else if(!link()&&['plan','story'].includes(kind)&&!d.published&&action!=='publish')go(tripPath(t,d.day?'tag':'ideen',d.day||''))
+   else if(!modal.fromCosts&&!link()&&(plan||story)&&!d.published&&action!=='publish')go(tripPath(t,d.day?'tag':'ideen',d.day||''))
   },draft?'':quick?'Entwurf erfasst':action==='publish'?'Veröffentlicht':'Gespeichert')
  }
  function locate(){
@@ -117,8 +128,10 @@ export function Editor({modal}){
  const latest=trips.find(x=>x.id===t?.id)
  const changed=isTrip?latest:latest?.items.find(e=>e.id===d.id)
  const visibility=Object.entries(visibilityNames).filter(([v])=>v!=='private'||plan&&(!d.author||d.author===uid))
- const types=[...new Set([...planTypes,...(t?.planTypes||[]),...(initial.type?[initial.type]:[])])]
- return <Sheet title={quick?labels[kind]:labels[kind]+(d.version?' bearbeiten':isTrip?' anlegen':' hinzufügen')} dirty={!draft&&d!==initial}>
+ const types=categoryOptions(latest||t)
+ const typeKey=expense?'category':'type'
+ const formTitle=quick?labels[kind]:(plan&&!initial.day?'Idee':labels[kind])+(d.version?' bearbeiten':isTrip?' anlegen':' hinzufügen')
+ return <Sheet title={formTitle} dirty={!draft&&(d!==initial||withCosts!==!!originalCost)}>
  {progress?<TripProgress name={d.title} saved={progress==='saved'} onContinue={()=>{close();go('reise/'+d.id+'/tag/'+d.start)}}/>:
  <form className="stack" onSubmit={submit}>
  {!quick&&field('title',isTrip?'Reisename':kind==='expense'?'Bezeichnung':'Titel',{required:true,maxLength:160,placeholder:isTrip?'z. B. Thailand im Frühjahr':''})}
@@ -142,21 +155,28 @@ export function Editor({modal}){
  }}/></label>
  {d.cover&&<Button onClick={()=>patch({cover:null})}>Standardbild verwenden</Button>}
  </fieldset>}</>:<>
- {plan&&<>
- <Field label="Art" value={customType?'':d.type} options={[...types,['','Weitere Art hinzufügen']]} onChange={type=>{
+ {(plan||story||expense)&&<>
+ <Field label={expense?'Kategorie':'Art'} value={customType?'':d[typeKey]} options={[...types,['',expense?'Weitere Kategorie hinzufügen':'Weitere Art hinzufügen']]} onChange={type=>{
   setCustomType(type==='')
-  patch({type})
+  patch({[typeKey]:type})
  }}/>
- {customType&&field('type','Neue Planungsart',{required:true,maxLength:60,placeholder:'z. B. Souvenir'})}
- {field('estimate','Geplante Kosten in EUR (optional)',{inputMode:'decimal',onChange:v=>patch({estimate:decimal(v)})})}
+ {customType&&field(typeKey,expense?'Neue Kategorie':'Neue Art',{required:true,maxLength:60,placeholder:'z. B. Souvenir'})}
  </>}
  <div className={kind==='stop'?'pair':''}>{field('day',kind==='stop'?'Von':'Datum',{...dateProps,required:!plan,onChange:day=>{
   const next={day:day||null,until:day>d.until?day:d.until}
-  if(kind==='expense'&&!d.stop&&!d.version)next.currency='EUR'
+  if(expense&&!d.stop&&!d.version)next.currency='EUR'
+  if((plan||story)&&!d.cost.stop&&!originalCost)next.cost={...d.cost,currency:'EUR'}
   patch(next)
  }})}
  {kind==='stop'&&field('until','Bis',{...dateProps,min:d.day})}</div>
- {kind==='expense'?<ExpenseFields d={d} patch={patch} field={field} t={t} original={initial}/>:<>
+ {(plan||story)&&<fieldset className="stack"><legend>{plan?'Geplante Kosten':'Kosten'}</legend>
+ <Check value={withCosts} onChange={setWithCosts}>Kosten erfassen</Check>
+ {withCosts&&<>
+ {story&&originalCost?.planned&&<small>Aus dem Plan übernommen. Beim Speichern werden diese Kosten als Istkosten erfasst.</small>}
+ <ExpenseFields d={{...d.cost,day:d.day}} patch={patchCost} t={t} original={originalCost}/>
+ </>}
+ </fieldset>}
+ {expense?<ExpenseFields d={d} patch={patch} t={t} original={initial.version?initial:null}/>:<>
  {(story||plan||quick)&&field('body',plan?'Notizen':'Was hast du erlebt?',{rows:4,maxLength:30000})}
  {!quick&&<>
  {field('place','Ort',{required:kind==='stop'})}
@@ -172,7 +192,7 @@ export function Editor({modal}){
  <input type="file" multiple accept={limits.types.filter(m=>!quick||m.startsWith('image')).join(',')} onChange={e=>{choose(e.target.files);e.target.value=''}}/></label>
  <small>Fotos bis {limits.image/1048576} MB{!quick&&' · Videos bis '+limits.video/1048576+' MB'}</small>
  {d.files.map(f=><div className="row" key={f.id}>
- <Media file={f} entry={d.id} trip={t.id} alt={d.title}/>
+ <Media actions file={f} entry={d.id} trip={t.id} alt={d.title}/>
  {story&&f.mime.startsWith('image')&&<Button icon={Star} aria-pressed={!!f.highlight} label="Foto als Highlight markieren" onClick={()=>patch({files:d.files.map(a=>a.id===f.id?{...f,highlight:!f.highlight}:a)})}/>}
  <Button icon={X} label="Datei entfernen" onClick={()=>patch({files:d.files.filter(x=>x.id!==f.id)})}/></div>)}
  </>}

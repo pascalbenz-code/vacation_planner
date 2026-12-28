@@ -140,3 +140,61 @@ test('Titelbild, Planungsarten, Budget, Übernahme und Benachrichtigungen achten
   assert.equal(await see(r),undefined)
  }finally{await db.close()}
 })
+
+test('Gemeinsame Kategorien und Kosten bleiben am Eintrag und sind für Leser unsichtbar',async()=>{
+ const {api,users,db}=await setup()
+ const {Pascal:p,Sabrina:s,Robin:r}=users
+ const trip=id(),entry=id(),story=id(),stop=id(),expense=id(),other=id()
+ const go=(uid,action,args={})=>api(uid,{trip,action,...args})
+ const save=(uid,e,action='save')=>go(uid,action,{entry:e.id,data:e})
+ const see=async uid=>(await go(uid,'list'))[0]
+ const get=async(uid,id)=>(await see(uid)).items.find(e=>e.id===id)
+ try{
+  await go(p,'create',{data:{...data,fx:{...thb,perStop:true}}})
+  await go(p,'invite',{email:'sabrina@example.org'})
+  await go(p,'share')
+  const link=(await see(p)).share
+  await go(r,'follow',{link})
+  await save(p,{id:stop,kind:'stop',title:'Bangkok',day:data.start,until:data.end,visibility:'public',fx:{currency:'THB',rate:'40'}})
+  const cost={amount:'600',currency:'THB',payer:p,shared:true,people:[p,s],stop,tripWide:false}
+  const plan={id:entry,kind:'plan',type:'Souvenir',day:data.start,title:'Boot',visibility:'public',cost}
+  await assert.rejects(save(p,{...plan,type:'Ungültig',cost:{...cost,amount:'0'}}),{status:400})
+  assert.equal(await get(p,entry),undefined)
+  assert.deepEqual((await see(p)).planTypes,[])
+  await save(p,plan)
+  await save(p,plan)
+  const stored=await get(s,entry)
+  assert.deepEqual(stored.cost,{
+   amount:'600.00',currency:'THB',local:'600.00',euro:'15.00',fx:{currency:'THB',rate:'40'},
+   payer:p,shared:true,people:[p,s],stop,tripWide:false,planned:true
+  })
+  assert.equal((await get(r,entry)).cost,undefined)
+  assert.equal((await get(r,entry)).estimate,undefined)
+  await assert.rejects(go(p,'delete',{entry:stop,version:1}),{status:400})
+  await assert.rejects(save(r,{...stored,cost}),{status:403})
+  await save(s,{id:expense,kind:'expense',title:'Souvenirstand',day:data.start,category:'souvenir',amount:'8',currency:'EUR'})
+  assert.equal((await get(p,expense)).category,'Souvenir')
+  await save(s,{id:other,kind:'expense',title:'Bus',day:data.start,category:'Busticket',amount:'12',currency:'EUR'})
+  assert.deepEqual((await see(p)).planTypes,['Souvenir','Busticket'])
+
+  await go(s,'convert',{entry,version:stored.version})
+  const converted=await get(s,entry)
+  assert.equal(converted.kind,'story')
+  assert.equal(converted.type,'Souvenir')
+  assert.deepEqual(converted.cost,stored.cost)
+  await save(p,{...converted,title:'Bootsfahrt',day:data.end,
+   cost:{...converted.cost,amount:'800',confirmActual:true}},'publish')
+  const finished=await get(p,entry)
+  assert.equal(finished.day,data.end)
+  assert.equal(finished.cost.euro,'20.00')
+  assert.equal(finished.cost.planned,false)
+  assert.equal((await get(r,entry)).cost,undefined)
+  assert.equal((await see(p)).items.filter(e=>e.cost).length,1)
+
+  await save(s,{id:story,kind:'story',title:'Fahrt',day:data.start,type:'Busticket',visibility:'team',cost:{...cost,tripWide:true}})
+  assert.equal((await get(p,story)).cost.tripWide,true)
+  const saved=await get(s,story)
+  await save(s,{...saved,cost:null})
+  assert.equal((await get(p,story)).cost,undefined)
+ }finally{await db.close()}
+})

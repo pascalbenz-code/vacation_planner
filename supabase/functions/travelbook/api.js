@@ -1,4 +1,4 @@
-import {convert,categories,expenseProfile,planTypes} from './money.js'
+import {convert,categories,entryCost,expenseProfile,planTypes} from './money.js'
 
 export class Failure extends Error {
   constructor(message,status=400){super(message);this.status=status}
@@ -53,7 +53,7 @@ async function project(q,t,uid){
   const items=rows.map(({data,personal,source,...e})=>{
     const item={...data,...e,source:ids.has(source)?source:null,comments:comments.filter(c=>c.entry===e.id)}
     if(!editor){
-      delete item.author;delete item.fx;delete item.highlight;delete item.estimate
+      delete item.author;delete item.fx;delete item.highlight;delete item.estimate;delete item.cost
       item.comments=item.comments.map(({body,id,created})=>({body,id,created}))
       if(item.files)item.files=item.files.map(({id,mime,name})=>({id,mime,name}))
     }
@@ -77,21 +77,34 @@ function audience(e){
 async function activity(q,t,uid,event,section,message,entry=null){
   if(event)await q('insert into travelbook.activity(trip,actor,entry,audience,section,message) values ($1,$2,$3,$4,$5,$6)',[t.id,uid,entry,event,section,message])
 }
-function expense(e,t,old,stops,members){
-  const prev=old?.data
+function expense(e,t,prev,stops,members){
   const stop=e.stop?stops.find(s=>s.id===e.stop):null
   check(!e.stop||stop,'Stopp fehlt.')
-  const keep=prev&&prev.stop===(e.stop||null)&&!e.resetRate
+  const keep=prev&&(prev.stop||null)===(e.stop||null)&&!e.resetRate
   const fx=keep?prev.fx:!stop&&e.useTrip===false?{currency:'EUR',rate:'1'}:expenseProfile(t,stops,e)
   check(fx&&[fx.currency,'EUR'].includes(e.currency)&&positive(e.amount),'Betrag oder Kurs ungültig.')
   const value=convert(e.amount,e.currency,profile(fx))
   check(Number(value.amount)>0,'Betrag ist zu klein.')
-  check(categories.includes(e.category))
   const payer=e.payer||null
+  check(!e.shared||Array.isArray(e.people||[]),'Beteiligte fehlen.')
   const participants=e.shared?[...new Set(e.people||[])]:[]
   const valid=id=>members.some(p=>p.id===id)||prev?.people.includes(id)||prev?.payer===id
   check((!payer||valid(payer))&&participants.every(valid),'Person ist nicht mehr auf dieser Reise.')
-  return {...value,payer,shared:!!e.shared,people:participants,stop:e.stop||null,category:e.category,tripWide:!!e.tripWide}
+  return {...value,payer,shared:!!e.shared,people:participants,stop:e.stop||null,tripWide:!!e.tripWide}
+}
+async function entryType(q,t,value,addType=false){
+  const type=text(value,true,60)
+  const existing=[...planTypes,...t.plan_types].find(v=>v.toLowerCase()===type.toLowerCase())
+  if(existing)return existing
+  if(!addType&&[...categories,'Ort','Restaurant','To-do','Idee'].includes(type))return type
+  check(t.plan_types.length<100,'Maximal 100 zusätzliche Kategorien pro Reise.')
+  await q('update travelbook.trips set plan_types=array_append(plan_types,$2) where id=$1',[t.id,type])
+  return type
+}
+async function calculateCost(q,t,values,previous){
+  const stops=await q(entries+" and kind='stop'",[t.id])
+  const members=await q(people,[t.id,t.owner])
+  return expense(values,t,previous,stops,members)
 }
 async function attachments(q,t,e,old,uid){
   check(Array.isArray(e.files||[])&&(e.files||[]).length<=24,'Maximal 24 Dateien pro Eintrag.')
@@ -116,8 +129,8 @@ async function save(q,t,uid,e,old,action){
   check((!day&&kind==='plan')||(day&&((kind==='expense'&&e.tripWide)||(day>=t.start&&day<=t.end))),'Datum außerhalb der Reise.')
   let data={title:text(e.title,true)},published=old?.published||null,personal=old?.personal||false,source=old?.source||null
   if(kind==='expense'){
-    const stops=await q(entries+" and kind='stop'",[t.id])
-    Object.assign(data,expense(e,t,old,stops,await q(people,[t.id,t.owner])))
+    data.category=await entryType(q,t,e.category,e.addType)
+    Object.assign(data,await calculateCost(q,t,e,old?.data))
   }else{
     const visibility=e.visibility
     check(['team','public'].includes(visibility)||(kind==='plan'&&visibility==='private'&&(!old||old.author===uid)),'Sichtbarkeit nicht zulässig.')
@@ -130,15 +143,18 @@ async function save(q,t,uid,e,old,action){
       const links=text(e.links,false,4000)
       for(const url of links.split(/\s+/).filter(Boolean))check(/^https?:\/\/[^\s]+$/i.test(url)&&URL.canParse(url),'Links müssen mit https:// oder http:// beginnen.')
       Object.assign(data,{body:text(e.body,false,30000),links,files:await attachments(q,t,e,old,uid)})
+      data.type=await entryType(q,t,e.type??old?.data.type??'Aktivität',e.addType)
+      if(e.cost){
+        const previous=old&&entryCost({...old.data,kind})
+        const cost=await calculateCost(q,t,{...e.cost,day},previous)
+        const planned=kind==='plan'||!!previous?.planned&&e.cost.confirmActual!==true
+        data.cost={...cost,planned}
+      }else if(e.cost===undefined&&old?.data.cost){
+        data.cost=old.data.cost
+      }
       if(kind==='plan'){
-        const type=text(e.type,true,60)
-        const existing=[...planTypes,...t.plan_types].find(v=>v.toLowerCase()===type.toLowerCase())
-        const legacy=['Ort','Restaurant','To-do','Idee'].includes(type)
-        if(!existing&&(!legacy||e.addType)){
-          check(t.plan_types.length<100,'Maximal 100 zusätzliche Planungsarten pro Reise.')
-          await q('update travelbook.trips set plan_types=array_append(plan_types,$2) where id=$1',[t.id,type])
-        }
-        Object.assign(data,{type:existing||type,estimate:optionalEuro(e.estimate),done:!!e.done,rank:Number.isFinite(e.rank)?e.rank:Date.now()})
+        if(e.cost===undefined&&!data.cost)data.estimate=optionalEuro(e.estimate??old?.data.estimate)
+        Object.assign(data,{done:!!e.done,rank:Number.isFinite(e.rank)?e.rank:Date.now()})
       }else{
         if(!old&&e.source){
           const [plan]=await q(entries+" and kind='plan' and id=$2",[t.id,uuid(e.source)])
@@ -174,7 +190,8 @@ async function convertPlan(q,t,uid,plan,version){
   check(plan.kind==='plan'&&plan.day,'Die Planung braucht ein Datum.')
   if(plan.version!==version)conflict()
   const [story]=await q(entries+" and source=$2",[t.id,plan.id])
-  const {title,body,place,lat,lng,links,files,visibility}=plan.data
+  const {title,body,place,lat,lng,links,files,visibility,type}=plan.data
+  const inheritedCost=entryCost({...plan.data,kind:'plan'})
   if(visibility!=='public'){
     await q('update travelbook.comments set retained_visibility=$2 where entry=$1',[plan.id,visibility])
   }
@@ -186,10 +203,13 @@ async function convertPlan(q,t,uid,plan,version){
     check(combined.length<=24,'Bitte reduziere die Anhänge auf insgesamt 24 Dateien.')
     await q('update travelbook.media set entry=$1 where trip=$2 and entry=$3',[story.id,t.id,plan.id])
     await q('update travelbook.comments set entry=$1 where entry=$2',[story.id,plan.id])
-    await q('update travelbook.entries set data=$2,version=version+1 where id=$1',[story.id,{...story.data,files:combined}])
+    const data={...story.data,type:story.data.type||type,files:combined}
+    if(inheritedCost&&!data.cost)data.cost=inheritedCost
+    await q('update travelbook.entries set data=$2,version=version+1 where id=$1',[story.id,data])
     await q('delete from travelbook.entries where id=$1',[plan.id])
   }else{
-    const data={title,body,place,lat,lng,links,files,visibility:'public',highlight:false,convertedFromPlan:true}
+    const data={title,body,place,lat,lng,links,files,type,visibility:'public',highlight:false,convertedFromPlan:true}
+    if(inheritedCost)data.cost=inheritedCost
     await q("update travelbook.entries set kind='story',personal=$2,data=$3,version=version+1 where id=$1",[plan.id,visibility==='private',data])
   }
   const id=story?.id||plan.id
@@ -329,7 +349,8 @@ export async function execute(q,uid,r){
   if(action==='delete'){
     allow(old)
     if(old.version!==r.version)conflict()
-    if(old.kind==='stop')check(!(await q("select id from travelbook.entries where trip=$1 and kind='expense' and data->>'stop'=$2 limit 1",[trip,old.id])).length,'Diesem Stopp sind noch Ausgaben zugeordnet.')
+    if(old.kind==='stop')check(!(await q(`select id from travelbook.entries where trip=$1
+      and ((kind='expense' and data->>'stop'=$2) or data->'cost'->>'stop'=$2) limit 1`,[trip,old.id])).length,'Diesem Stopp sind noch Kosten zugeordnet.')
     await q('delete from travelbook.entries where id=$1',[old.id])
     await activity(q,t,uid,audience(old),old.kind==='expense'?'kosten':old.kind==='stop'?'stopps':old.day?'tag':'ideen','Eintrag entfernt')
     return {}

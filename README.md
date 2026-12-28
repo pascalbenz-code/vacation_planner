@@ -9,7 +9,7 @@ Mit my Travelbook planen Reisegruppen ihre Tage, dokumentieren Erlebnisse und re
 1. Konto anlegen, die Adresse per E-Mail bestätigen und anmelden. Beim Anlegen einer Reise gilt die Richtung „1 EUR = X Einheiten der Landeswährung“.
 2. Unter „Teilen“ fügt der Ersteller registrierte Personen anhand der bestätigten E-Mail direkt hinzu. Sie sehen die Reise in ihrer Übersicht. Es wird keine Einladung per E-Mail verschickt.
 3. Der Leselink zeigt ausschließlich öffentliche Inhalte. Angemeldete Leser können der Reise folgen. Ein Widerruf entfernt auch die darüber erteilten Lesezugänge.
-4. Über „Als erlebt übernehmen“ entsteht ein Entwurf ohne Kommentare und Anhänge des Plans. „Veröffentlichen“ gibt ihn für die ausgewählte Gruppe frei.
+4. Über „Als erlebt übernehmen“ wird der Plan zum Entwurf mit Anhängen, Kommentaren und geplanten Kosten. Beim Speichern als Erlebnis werden die Kosten als Istkosten erfasst. „Veröffentlichen“ gibt das Erlebnis für die ausgewählte Gruppe frei.
 5. Für Offline-Einträge die App einmal online öffnen. Der Service Worker speichert die App-Hülle. IndexedDB hält je Konto die Reiseliste mit Zeiträumen sowie ausstehende Schnelleinträge und Fotos vor. Zum Synchronisieren die App mit Internetzugang öffnen. Vor dem Löschen von Browserdaten alle Entwürfe übertragen.
 6. Unter „Chronik“ lassen sich Alben über den Druckdialog als PDF sichern. Eine exportierte Datei bleibt nach Widerruf eines Leselinks außerhalb der App verfügbar.
 
