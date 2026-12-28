@@ -90,3 +90,53 @@ test('Dezimalrechnung und Restcent',()=>{
  assert.equal(split(e)[0].amount,'3.34')
  assert.equal(settle([e])[1].amount,'3.33')
 })
+
+test('Titelbild, Planungsarten, Budget, Übernahme und Benachrichtigungen achten auf Rollen',async()=>{
+ const {api,users,db}=await setup()
+ const {Pascal:p,Sabrina:s,Robin:r}=users
+ const trip=id(),entry=id(),file=id(),cover=id()
+ const go=(uid,action,args={})=>api(uid,{trip,action,...args})
+ const see=async uid=>(await go(uid,'list'))[0]
+ try{
+  await go(p,'create',{data})
+  await go(p,'invite',{email:'sabrina@example.org'})
+  await go(p,'share')
+  const link=(await see(p)).share
+  await go(r,'follow',{link})
+  await go(p,'uploadCover',{id:cover,mime:'image/png',name:'Thailand.png'})
+  await go(p,'trip',{data:{...data,version:1,cover}})
+  await go(p,'budget',{version:2,budget:'120.50'})
+  await go(p,'upload',{entry,id:file,mime:'image/png',name:'Boot.png'})
+  await go(p,'save',{entry,data:{id:entry,kind:'plan',type:'Souvenir',title:'Boot',
+    day:data.start,visibility:'team',files:[{id:file}],estimate:'20'}})
+  await go(s,'comment',{entry,id:id(),body:'Gute Idee'})
+  const guest=(await go(null,'list',{link}))[0]
+  assert.equal(guest.cover.id,cover)
+  assert.equal((await go(null,'file',{id:cover,link})).name,'Thailand.png')
+  assert.equal(guest.budget,undefined)
+  assert.equal(guest.activity.length,0)
+  assert.ok((await see(r)).activity.every(a=>a.message==='Reiseinformationen geändert'))
+  assert.ok(!(await see(p)).activity.some(a=>a.message==='Budget geändert'))
+  const editor=await see(s)
+  assert.equal(editor.budget,'120.50')
+  assert.deepEqual(editor.planTypes,['Souvenir'])
+  assert.ok(editor.activity.some(a=>a.message==='Budget geändert'))
+  await go(s,'notificationsSeen',{ids:editor.activity.map(a=>a.id)})
+  assert.equal((await see(s)).activity.length,0)
+  await assert.rejects(go(r,'convert',{entry,version:1}),{status:403})
+  await assert.rejects(go(s,'convert',{entry,version:0}),{status:409})
+  assert.equal((await see(s)).items[0].kind,'plan')
+  assert.equal((await go(s,'convert',{entry,version:1})).id,entry)
+  assert.equal((await go(s,'convert',{entry,version:1})).id,entry)
+  const [story]=(await see(p)).items
+  assert.equal(story.kind,'story')
+  assert.equal(story.comments[0].body,'Gute Idee')
+  assert.equal(story.files[0].name,'Boot.png')
+  await assert.rejects(go(r,'file',{entry,id:file}),{status:403})
+  await go(s,'publish',{entry,data:story})
+  assert.equal((await go(r,'file',{entry,id:file})).name,'Boot.png')
+  assert.deepEqual((await see(r)).items[0].comments,[])
+  await go(p,'revoke')
+  assert.equal(await see(r),undefined)
+ }finally{await db.close()}
+})

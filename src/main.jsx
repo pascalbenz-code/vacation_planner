@@ -1,11 +1,11 @@
 import React,{useState,useEffect,useRef,useCallback,lazy,Suspense} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Plane,Newspaper,Map,CalendarDays,Wallet,Plus,ChevronRight,Settings,Users,LogOut,ArrowLeft,RefreshCw,WifiOff,Camera,Trash2} from 'lucide-react'
+import {Plane,Newspaper,Map,CalendarDays,Wallet,Plus,ChevronRight,Settings,Users,LogOut,RefreshCw,WifiOff,Camera,Trash2,Bell,BookOpen} from 'lucide-react'
 import {auth,emailConfirmationCallback,api,today,dayLabel,go,link,tripPath,queue,sync,get,set,del} from './client'
-import {Book,Brand,Button,Empty,Feedback,useBook} from './ui'
+import {Book,Brand,Button,Empty,Feedback,Media,Sheet,useBook} from './ui'
 import {Editor,Access} from './Editor'
 import {Entry,Journal,Album,Remember} from './Journal'
-import Costs from './Costs'
+import Costs,{BudgetEditor} from './Costs'
 import Auth from './Auth'
 import './tokens.css'
 import './app.css'
@@ -15,6 +15,7 @@ function Home(){
  const {trips,open}=useBook()
  const group=edit=>trips.filter(t=>t.editor===edit).map(t=>
  <a className="panel row between trip" key={t.id} href={'#/'+tripPath(t)}>
+ {t.cover?<Media file={t.cover} trip={t.id} alt=""/>:<img className="default-cover" src="/alpen.webp" alt=""/>}
  <div><small>{dayLabel(t.start)} – {dayLabel(t.end)}</small>
  <h2>{t.title}</h2><p>{1+Math.round((Date.parse(t.end)-Date.parse(t.start))/86400000)} Tage · {t.editor?t.people.length+' Reisende':'Folge ich'}</p></div><ChevronRight/></a>)
  const own=group(true),following=group(false)
@@ -24,34 +25,92 @@ function Home(){
  {following.length>0&&<><h2>Gefolgte Reisen</h2>{following}</>}
  </div>
 }
-function Feed(){
+function Feed({t,day}){
  const {trips}=useBook()
  const posts=trips.flatMap(t=>t.items.filter(e=>e.published).map(e=>({t,e}))).sort((a,b)=>Date.parse(b.e.published)-Date.parse(a.e.published))
- return <div className="stack"><h1>Travel News</h1>
+ return <div className="stack"><div className="row between"><h1>Newsfeed</h1>
+ {t&&<a className="btn" href={'#/'+tripPath(t,'chronik',day)}>Reisechronik</a>}</div>
  {posts.length?posts.map(({t,e})=><Entry key={e.id} t={t} e={e} feed/>):<Empty icon={Newspaper} title="Noch keine Beiträge"><p>Hier erscheinen veröffentlichte Erlebnisse aus eigenen und gefolgten Reisen.</p></Empty>}</div>
 }
-function Trip({t,day,tab,login}){
- const {uid,run,open,busy}=useBook()
- const tabs=[['tag','Tage'],['ideen','Ideen'],['stopps','Stopps'],['chronik','Chronik'],['karte','Karte'],...t.editor?[['kosten','Kosten']]:[]]
- if(!tabs.some(([id])=>id===tab))tab='tag'
- const guest=link()
- return <div className="stack">
- <div className="row between">
- <Button icon={ArrowLeft} styleName="ghost" onClick={()=>go('')}>{guest&&!uid?'Anmelden':'Alle Reisen'}</Button>
- {t.editor?<div className="row compact">
- <Button icon={Settings} label="Reise bearbeiten" onClick={()=>open({kind:'trip',item:t,t})}/>
- {uid===t.owner&&<Button icon={Users} onClick={()=>open({kind:'access',t})}>Teilen</Button>}</div>:
- guest?<Button disabled={busy} styleName="primary" onClick={()=>uid?run(async()=>{await api({action:'follow',link:guest});go('reise/'+t.id+'/chronik')},'Reise geöffnet',false):login()}>{uid?'Reise folgen':'Anmelden und folgen'}</Button>:
- <Button onClick={()=>run(async()=>{await api({action:'unfollow',trip:t.id});go('')},'Entfolgt')}>Entfolgen</Button>}
+function BottomNav({t,tab,day,mode}){
+ const {open}=useBook()
+ const [creating,show]=useState(false)
+ const trigger=useRef()
+ useEffect(()=>show(false),[tab,day,mode,t?.id])
+ const to=(route,label,Icon,active)=><a href={'#/'+(t?tripPath(t,route,day):route)} aria-current={active?'page':undefined}><Icon size={20}/>{label}</a>
+ return <nav className="bottom-nav" aria-label="Hauptnavigation">
+ <div className="bottom-nav-items">
+ {to('news','Newsfeed',Newspaper,['news','chronik'].includes(tab)||mode==='news')}
+ {t&&to('tag','Tage',CalendarDays,['tag','ideen'].includes(tab))}
+ {t?.editor&&<div className="create-nav" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))show(false)}} onKeyDown={e=>{
+  if(e.key==='Escape'&&creating){trigger.current.focus();show(false)}
+ }}>
+ <button ref={trigger} type="button" className="create-trigger" aria-expanded={creating} aria-controls={creating?'create-actions':undefined}
+  onClick={()=>show(!creating)}><Plus size={21}/>Erstellen</button>
+ {creating&&<div className="stack create-actions" id="create-actions" role="group" aria-label="Eintrag erstellen">
+  {[['plan','Plan',CalendarDays],['story','Erlebnis',BookOpen]].map(([kind,label,icon])=><Button key={kind} icon={icon} onClick={()=>{
+   show(false)
+   open({kind,t,day:kind==='plan'&&tab==='ideen'?null:day})
+  }}>{label}</Button>)}
+ </div>}
+ </div>}
+ {t&&to('karte','Karte',Map,['karte','stopps'].includes(tab))}
+ {t?.editor&&to('kosten','Kostenmonitor',Wallet,tab==='kosten')}
  </div>
- <div className="hero small"><h1>{t.title}</h1><p>{dayLabel(t.start)} – {dayLabel(t.end)}</p>{t.people&&<small>{t.people.map(p=>p.name).join(' · ')}</small>}</div>
- <nav className="tabs" aria-label="Reisebereiche">{tabs.map(([id,n])=><a key={id} href={'#/'+tripPath(t,id,day)} aria-current={tab===id?'page':undefined}>{n}</a>)}</nav>
- {tab==='karte'?<Suspense fallback={<p>Karte wird geladen …</p>}><MapView t={t} day={day}/></Suspense>:tab==='kosten'?<Costs t={t} day={day}/>:<Journal key={tab+day} t={t} tab={tab} day={day}/>}
- </div>
+ </nav>
+}
+function TripSettings({t,login}){
+ const {uid,trips,open,close,run,busy}=useBook()
+ const share=link()
+ return <Sheet title="Einstellungen"><div className="stack">
+ {t?<><h3>{t.title}</h3>
+ {t.editor?<><Button icon={Settings} onClick={()=>open({kind:'trip',item:t,t})}>Reise bearbeiten</Button>
+ {uid===t.owner&&<Button icon={Users} onClick={()=>open({kind:'access',t})}>Teilen</Button>}</>:
+ share?<Button disabled={busy} styleName="primary" onClick={()=>uid?run(async()=>{await api({action:'follow',link:share});go('reise/'+t.id+'/chronik')},'Reise geöffnet',false):login()}>{uid?'Reise folgen':'Anmelden und folgen'}</Button>:
+ <Button onClick={()=>run(async()=>{await api({action:'unfollow',trip:t.id});close();go('')},'Entfolgt')}>Entfolgen</Button>}</>:
+ trips.length?trips.map(trip=><Button key={trip.id} onClick={()=>open({kind:'settings',t:trip})}>{trip.title}</Button>):<p>Du hast noch keine Reisen.</p>}
+ <Feedback/>
+ </div></Sheet>
+}
+function Notifications(){
+ const {trips,run,close,busy}=useBook()
+ const items=trips.flatMap(t=>(t.activity||[]).map(event=>({t,event})))
+  .sort((a,b)=>b.event.id.length-a.event.id.length||b.event.id.localeCompare(a.event.id)).slice(0,100)
+ return <Sheet title="Benachrichtigungen"><div className="stack">
+ {items.length?<><Button disabled={busy} onClick={()=>run(()=>api({action:'notificationsSeen',ids:items.map(x=>x.event.id)}))}>Angezeigte als gelesen markieren</Button>
+ {items.map(({t,event})=>{
+  const entry=t.items.find(e=>e.id===event.entry)
+  let section=event.section
+  if(entry?.kind==='plan'||entry?.kind==='story')section=entry.day?'tag':'ideen'
+  return <a className="panel stack" key={event.id} href={'#/'+tripPath(t,section,entry?.day||'')} onClick={e=>{
+   e.preventDefault()
+   run(async()=>{await api({action:'notificationsSeen',ids:[event.id]});close();go(tripPath(t,section,entry?.day||''))})
+  }}><strong>{event.message}</strong><small>{t.title}{entry?' · '+entry.title:''} · {new Date(event.created).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})}</small></a>
+ })}</>:<p>Keine neuen Änderungen an deinen Reisen.</p>}
+ <Feedback/>
+ </div></Sheet>
+}
+function WorkspaceDialog({modal,trip,uid,login}){
+ if(!modal)return null
+ switch(modal.kind){
+  case 'access': return trip&&trip.owner===uid?<Access t={trip}/>:null
+  case 'remember': return <Remember item={modal.item}/>
+  case 'album': return trip?.editor?<Album t={trip}/>:null
+  case 'budget': return trip?.editor?<BudgetEditor t={trip}/>:null
+  case 'settings': return <TripSettings key={trip?.id} t={trip} login={login}/>
+  case 'notifications': return <Notifications/>
+  default: return <Editor key={modal.kind} modal={modal}/>
+ }
+}
+function Trip({t,day,tab}){
+ if(tab==='news')return <Feed t={t} day={day}/>
+ if(tab==='karte')return <Suspense fallback={<p>Karte wird geladen …</p>}><MapView t={t} day={day}/></Suspense>
+ if(tab==='kosten')return <Costs t={t} day={day}/>
+ return <Journal key={tab+day} t={t} tab={tab} day={day}/>
 }
 function Workspace({user,path,confirmed}){
  const uid=user?.id,share=link()
- const [mode,id,tab='tag',selected]=path.split('/')
+ const [mode,id,section='tag',selected]=path.split('/')
  const [trips,update]=useState([]),[loaded,ready]=useState(false),[modal,show]=useState(null),[login,ask]=useState(false)
  const [limits,configure]=useState({types:['image/jpeg','image/webp','image/png'],image:10485760,video:33554432})
  const [error,warn]=useState(''),[notice,notify]=useState(''),[busy,wait]=useState(false),[pending,queued]=useState([]),[online,connect]=useState(navigator.onLine),[problem,report]=useState('')
@@ -74,6 +133,7 @@ function Workspace({user,path,confirmed}){
     show(m=>{
      if(!m?.t)return m
      const current=result.trips.find(t=>t.id===m.t.id&&t.editor)
+     if(m.kind==='settings')return result.trips.some(t=>t.id===m.t.id)?m:null
      if(!current||m.item?.version&&m.kind!=='trip'&&!current.items.some(e=>e.id===m.item.id))return null
      return m
     })
@@ -121,15 +181,16 @@ function Workspace({user,path,confirmed}){
  if(login&&!user)return <Auth back={()=>ask(false)}/>
  const t=share?trips[0]:mode==='reise'?trips.find(x=>x.id===id):null
  const d=/^\d{4}-\d{2}-\d{2}$/.test(selected)&&Number.isFinite(Date.parse(selected))?selected:today(),day=t&&d>=t.start&&d<=t.end?d:t?.start
- const active=mode==='news'?'news':t?(['karte','kosten'].includes(tab)?tab:'tag'):''
- const nav=[['','Reisen',Plane],['news','News',Newspaper]]
- if(t)nav.splice(1,0,['tag','Tage',CalendarDays],['karte','Karte',Map],...t.editor?[['kosten','Kosten',Wallet]]:[])
- const links=nav.map(([route,name,Icon])=><a key={name} href={'#/'+(route===''||route==='news'?route:tripPath(t,route,day))} aria-current={active===route?'page':undefined}><Icon size={20}/>{name}</a>)
+ const tab=['news','tag','ideen','stopps','chronik','karte',...(t?.editor?['kosten']:[])].includes(section)?section:'tag'
  const current=modal?.t&&trips.find(x=>x.id===modal.t.id)
+ const unread=trips.some(trip=>trip.activity?.length)
  return <Book.Provider value={{uid,trips,refresh,open,close,error,busy,run,syncNow,limits}}>
  <header><div className="bar row between"><Brand/>
- {!share&&<nav aria-label="Hauptnavigation">{links}</nav>}
+ <div className="row compact header-actions">
+ {user&&!share&&<Button icon={Bell} label={unread?'Benachrichtigungen · ungelesen':'Benachrichtigungen'} styleName={'ghost notification-button'+(unread?' unread':'')} onClick={()=>open({kind:'notifications'})}/>}
+ {(user||t)&&<Button icon={Settings} label="Einstellungen" styleName="ghost" onClick={()=>open({kind:'settings',t})}/>}
  {user&&<Button icon={LogOut} label="Abmelden" styleName="ghost" onClick={()=>{if(confirm('Von my Travelbook abmelden?'))run(async()=>{await del('trips:'+uid).catch(()=>{});await auth.signOut({scope:'local'})},'',false)}}/>}
+ </div>
  </div></header>
  <main className="shell stack">
  {confirmed&&<p className="notice" role="status">Deine E-Mail-Adresse ist bestätigt. Du bist angemeldet.</p>}
@@ -138,9 +199,10 @@ function Workspace({user,path,confirmed}){
  {problem&&<div className="panel stack"><p role="alert">{problem}</p><Button onClick={refresh}>Erneut laden</Button></div>}
  {!modal&&<Feedback/>}
  {!loaded?<p role="status">Reisen werden geladen …</p>:!online&&!share?<div className="stack"><h1>Offline erfassen</h1>{trips.map(trip=><Button key={trip.id} icon={Camera} onClick={()=>open({kind:'quick',t:trip,day:t===trip?day:trip.start})}>{trip.title}</Button>)}{!trips.length&&<p>Lade deine Reisen einmal online, um Schnelleinträge zu erfassen.</p>}</div>:
- t?<Trip t={t} tab={tab} day={day} login={()=>ask(true)}/>:share||mode==='reise'?<Empty title="Reise nicht verfügbar"><a href="#/">Zur Übersicht</a></Empty>:mode==='news'?<Feed/>:<Home/>}
+ t?<Trip t={t} tab={tab} day={day}/>:share||mode==='reise'?<Empty title="Reise nicht verfügbar"><a href="#/">Zur Übersicht</a></Empty>:mode==='news'?<Feed/>:<Home/>}
  </main>
- {modal&&(modal.kind==='access'?current?.owner===uid&&<Access t={current}/>:modal.kind==='remember'?<Remember item={modal.item}/>:modal.kind==='album'?current?.editor&&<Album t={current}/>:<Editor key={modal.kind} modal={modal}/>)}
+ {loaded&&online&&(!share||t)&&<BottomNav t={t} tab={tab} day={day} mode={mode}/>}
+ <WorkspaceDialog modal={modal} trip={current} uid={uid} login={()=>{close();ask(true)}}/>
  {notice&&<div className="toast" role="status">{notice}</div>}
  </Book.Provider>
 }

@@ -57,3 +57,10 @@
     --slide: 0ms;
   }
 }
+
+:root {
+  --chart-purple: #BF9AFF;
+  --chart-blue: #679DFF;
+  --chart-orange: #FF9B71;
+  --chart-planned: #B2C7D6;
+}

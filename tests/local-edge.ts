@@ -18,6 +18,19 @@ const local = Deno.serve({hostname:'127.0.0.1',port:0}, async req=>{
  return Response.json({message:'Not authorized'},{status:401})
 })
 Deno.env.set('SUPABASE_URL','http://127.0.0.1:'+local.addr.port)
+const fetchOriginal=globalThis.fetch
+globalThis.fetch=(input,init)=>{
+ const url=new URL(input instanceof Request?input.url:input)
+ if(url.hostname==='api.frankfurter.dev'){
+   assert.equal(url.pathname,'/v2/rates')
+   assert.equal(url.searchParams.get('base'),'EUR')
+   const quote=url.searchParams.get('quotes')
+   return Promise.resolve(quote==='THB'
+     ?Response.json([{base:'EUR',quote,rate:39.7,date:'2027-02-01'}])
+     :new Response(null,{status:503}))
+ }
+ return fetchOriginal(input,init)
+}
 let handle:(req:Request)=>Promise<Response>
 // Capture the registered handler without binding the Edge Runtime's default port.
 Object.defineProperty(Deno,'serve',{value:(handler:typeof handle)=>{handle=handler}})
@@ -28,7 +41,7 @@ async function call(action:string,params={},user=true,blob?:Blob,status=200){
  const headers=new Headers()
  if(user)headers.set('Authorization','Bearer editor')
  const form=new FormData()
- if(blob){form.set('request',payload);form.set('file',blob)}
+ if(blob){form.set('request',payload);form.set('file',blob,'Original.png')}
  else headers.set('Content-Type','application/json')
  const res=await handle(new Request('http://127.0.0.1/',{method:'POST',headers,body:blob?form:payload}))
  if(res.status!==status)throw Error(action+': '+res.status+' '+await res.text())
@@ -36,6 +49,9 @@ async function call(action:string,params={},user=true,blob?:Blob,status=200){
 }
 try{
  await call('list',{},false,undefined,401)
+ await call('rate',{currency:'THB'},false,undefined,401)
+ assert.deepEqual(await (await call('rate',{currency:'THB'})).json(),{rate:'39.7',date:'2027-02-01'})
+ await call('rate',{currency:'USD'},true,undefined,503)
  const day='2027-02-01'
  await call('create',{data:{title:'Test',start:day,end:day,fx:{currency:'EUR'}}})
  await call('share')
@@ -55,9 +71,14 @@ try{
  const response=await call('file',{link},false)
  assert.equal(response.headers.get('content-type'),'image/png')
  assert.deepEqual(new Uint8Array(await response.arrayBuffer()),bytes)
+ const cover=crypto.randomUUID()
+ await call('uploadCover',{id:cover},true,photo)
+ await call('trip',{data:{title:'Test',start:day,end:day,version:1,fx:{currency:'EUR'},cover}})
+ const picture=await call('file',{link,entry:null,id:cover},false)
+ assert.deepEqual(new Uint8Array(await picture.arrayBuffer()),bytes)
  await call('revoke')
  await call('file',{link},false,undefined,403)
- console.log('Edge OK: session, JSON, signature validation, upload retry, private draft, publication, download, revocation')
+ console.log('Edge OK: session, rates and fallback, file signature, upload retries, original bytes for attachment and cover, publication and revocation')
 }finally{
  await local.shutdown()
 }

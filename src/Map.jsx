@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import {points} from './geo'
-import {dayLabel,byDay} from './client'
+import {dayLabel,byDay,tripPath} from './client'
 import {Empty,Field} from './ui'
 const symbols={stop:'◆',plan:'○',story:'★'}
 export default function MapView({t,day}){
@@ -27,7 +27,8 @@ export default function MapView({t,day}){
   return ()=>m.remove()
  },[signature])
  return <div className="stack">
- <div className="row between"><h2>Reisekarte</h2><Field label="Zeitraum" value={filter} onChange={setFilter} options={[['','Gesamte Reise'],...dates.map(d=>[d,dayLabel(d)])]}/></div>
+ <div className="row between"><h2>Reisekarte</h2><a className="btn" href={'#/'+tripPath(t,'stopps',day)}>Stopps</a></div>
+ <Field label="Zeitraum" value={filter} onChange={setFilter} options={[['','Gesamte Reise'],...dates.map(d=>[d,dayLabel(d)])]}/>
  {visible.length?<div ref={ref} className="map" aria-label="Karte der Reise"/>:<Empty title="Noch keine Kartenpunkte"><p>Zu den sichtbaren Einträgen fehlen Koordinaten.</p></Empty>}
  <small>◆ Stopp　○ Geplant　★ Erlebnis</small>
  {items.map(e=><button key={e.id} className="line" disabled={e.lat==null} onClick={()=>map.current?.setView([e.lat,visible.find(p=>p.id===e.id).x],15)}>{symbols[e.kind]} {e.title} · {dayLabel(e.day)} {e.lat==null&&'· Ohne Koordinaten'}</button>)}

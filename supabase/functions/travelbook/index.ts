@@ -29,6 +29,28 @@ async function validate(file: File){
   }
   if(!valid[file.type])throw new Failure('Datei passt nicht zum Format.')
 }
+const rates=new Map<string,{rate:string,date:string,fetched:number}>()
+async function latestRate(currency:string){
+  if(!Intl.supportedValuesOf('currency').includes(currency)||currency==='EUR')throw new Failure('Währung ungültig.')
+  const cached=rates.get(currency)
+  if(cached&&Date.now()-cached.fetched<600000)return {rate:cached.rate,date:cached.date}
+  try{
+    const url=new URL('https://api.frankfurter.dev/v2/rates')
+    url.search=new URLSearchParams({base:'EUR',quotes:currency}).toString()
+    const response=await fetch(url,{signal:AbortSignal.timeout(6000)})
+    if(!response.ok)throw Error('Rate provider unavailable')
+    const [quote]=await response.json()
+    if(quote.base!=='EUR'||quote.quote!==currency||!Number.isFinite(quote.rate)||quote.rate<=0||
+      !/^\d{4}-\d{2}-\d{2}$/.test(quote.date))throw Error('Invalid quote')
+    const rate=quote.rate.toFixed(8).replace(/\.?0+$/,'')
+    if(Number(rate)<=0||Number(rate)>=1e10)throw Error('Rate outside supported range')
+    const date=quote.date
+    rates.set(currency,{rate,date,fetched:Date.now()})
+    return {rate,date}
+  }catch{
+    throw new Failure('Aktueller Kurs nicht verfügbar. Bitte gib den Kurs manuell ein.',503)
+  }
+}
 Deno.serve(async req=>{
   if(req.method==='OPTIONS')return new Response(null,{headers})
   try{
@@ -44,15 +66,18 @@ Deno.serve(async req=>{
     const input=form?JSON.parse(String(form.get('request'))):await req.json()
     const file=form?.get('file')
     if(!uid&&(!input.link||!['list','file'].includes(input.action)))throw new Failure('Anmeldung erforderlich.',401)
-    if(input.action==='upload'){
+    if(input.action==='rate')return Response.json(await latestRate(input.currency),{headers})
+    const upload=['upload','uploadCover'].includes(input.action)
+    if(upload){
       if(!(file instanceof File))throw new Failure('Datei fehlt.')
       await validate(file)
       input.mime=file.type
+      input.name=[...file.name.replace(/[\u0000-\u001f\u007f/\\]/g,'_')].join('').slice(0,255)
     }
     const result=await sql.begin(async db=>{
       const query=(statement:string,args:never[]=[])=>db.unsafe(statement,args)
       const value=await execute(query,uid,input)
-      if(input.action==='upload'&&!value.existing){
+      if(upload&&!value.existing){
         // Send the validated body directly without creating a second multipart envelope.
         const {error}=await bucket.upload(input.id,(file as File).stream(),{contentType:input.mime,upsert:false,cacheControl:'0'})
         if(error && !('statusCode' in error&&String(error.statusCode)==='409'))throw new Failure('Upload fehlgeschlagen.',503)

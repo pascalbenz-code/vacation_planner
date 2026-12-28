@@ -24,7 +24,7 @@ supabase status
 cp .env.example .env.local
 ```
 
-Die lokale API-URL und den öffentlichen Publishable Key aus der Statusausgabe in `.env.local` eintragen. Das Projekt verwendet das Schema `travelbook`. Die Datei `supabase/migrations/20261227181347_travelbook.sql` beschreibt die bereits in Produktion registrierte Migration. Ein neues lokales Projekt erhält das Schema beim ersten Start. Keine Wiederholung auf dem gehosteten Projekt.
+Die lokale API-URL und den öffentlichen Publishable Key aus der Statusausgabe in `.env.local` eintragen. Das Projekt verwendet das Schema `travelbook`. Die Datei `supabase/migrations/20261227181347_travelbook.sql` beschreibt die bereits in Produktion registrierte Migration. Ein neues lokales Projekt erhält das Schema beim ersten Start. In Produktion werden nur neue Migrationsversionen angewendet. Der Kursvorschlag nutzt den zuletzt veröffentlichten Frankfurter-Tageskurs. Bei einer Störung bleibt die manuelle Kurseingabe möglich.
 
 In zwei Terminals die Function und die App starten.
 

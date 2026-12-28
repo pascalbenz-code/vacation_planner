@@ -1,4 +1,4 @@
-import {convert,categories} from './money.js'
+import {convert,categories,expenseProfile,planTypes} from './money.js'
 
 export class Failure extends Error {
   constructor(message,status=400){super(message);this.status=status}
@@ -13,11 +13,17 @@ function text(value='',required=false,length=160){
 }
 function date(d){check(/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().startsWith(d),'Datum ungültig.');return d}
 function positive(value){return /^\d{1,10}(\.\d{1,8})?$/.test(String(value))&&Number(value)>0}
+function optionalEuro(value){
+  if(value==null||value==='')return null
+  check(/^\d{1,10}(\.\d{1,2})?$/.test(String(value)), 'Bitte einen gültigen EUR-Betrag eingeben.')
+  return String(value)
+}
 function profile(fx){
   check(fx && /^[A-Z]{3}$/.test(fx.currency)&&Intl.supportedValuesOf('currency').includes(fx.currency),'Bitte einen gültigen Währungscode eingeben.')
   const rate=fx.currency==='EUR'?'1':String(fx.rate)
   check(positive(rate),'Bitte den Kurs für 1 EUR eingeben.')
-  return {currency:fx.currency,rate}
+  const quoteDate=fx.quoteDate?date(fx.quoteDate):null
+  return quoteDate?{currency:fx.currency,rate,quoteDate}:{currency:fx.currency,rate}
 }
 function location(e){
   const coords=e.lat!=null&&e.lat!=='' || e.lng!=null&&e.lng!==''
@@ -32,7 +38,7 @@ export function visible(e,uid,editor){
   if(e.data.visibility==='private')return editor&&e.author===uid
   return editor||e.data.visibility==='public'
 }
-const tripFields='t.id,t.owner,t.title,t.start_date::text as start,t.end_date::text as "end",t.fx,t.share,t.version'
+const tripFields='t.id,t.owner,t.title,t.start_date::text as start,t.end_date::text as "end",t.fx,t.share,t.version,t.cover,t.budget::text,t.plan_types'
 const entries='select id,author,kind,day::text,source,personal,published,version,data from travelbook.entries where trip=$1'
 const people=`select u.id,coalesce(nullif(left(u.raw_user_meta_data->>'name',60),''),split_part(u.email,'@',1)) as name
  from auth.users u where u.id=$2 or exists(select from travelbook.members m where m.trip=$1 and m.person=u.id and m.grant_id is null)`
@@ -40,26 +46,43 @@ async function project(q,t,uid){
   const editor=t.editor
   const rows=(await q(entries+' order by created',[t.id])).filter(e=>visible(e,uid,editor))
   const ids=new Set(rows.map(e=>e.id))
-  const comments=await q('select c.id,c.entry,c.author,c.body,c.created from travelbook.comments c join travelbook.entries e on e.id=c.entry where e.trip=$1 order by c.created',[t.id])
+  const comments=await q(`select c.id,c.entry,c.author,c.body,c.created from travelbook.comments c
+    join travelbook.entries e on e.id=c.entry where e.trip=$1 and (
+      c.retained_visibility is null or ($2 and (c.retained_visibility='team' or c.author=$3))
+    ) order by c.created`,[t.id,editor,uid])
   const items=rows.map(({data,personal,source,...e})=>{
     const item={...data,...e,source:ids.has(source)?source:null,comments:comments.filter(c=>c.entry===e.id)}
     if(!editor){
-      delete item.author;delete item.fx;delete item.highlight
+      delete item.author;delete item.fx;delete item.highlight;delete item.estimate
       item.comments=item.comments.map(({body,id,created})=>({body,id,created}))
-      if(item.files)item.files=item.files.map(({id,mime})=>({id,mime}))
+      if(item.files)item.files=item.files.map(({id,mime,name})=>({id,mime,name}))
     }
     return item
   })
-  const info={id:t.id,title:t.title,start:t.start,end:t.end,editor,items}
+  const activity=uid?await q(`select a.id::text,a.entry,a.section,a.message,a.created
+    from travelbook.activity a
+    where a.trip=$1 and a.actor<>$2
+    and not exists(select from travelbook.activity_reads r where r.person=$2 and r.activity=a.id)
+    and ($3 or a.audience='public') and (a.entry is null or a.entry=any($4::uuid[]))
+    order by a.id desc limit 30`,[t.id,uid,editor,[...ids]]):[]
+  const info={id:t.id,title:t.title,start:t.start,end:t.end,editor,items,cover:t.cover,activity}
   if(!editor)return info
-  return {...info,version:t.version,owner:t.owner,fx:t.fx,share:t.owner===uid?t.share:null,people:await q(people,[t.id,t.owner])}
+  return {...info,version:t.version,owner:t.owner,fx:t.fx,budget:t.budget,planTypes:t.plan_types,share:t.owner===uid?t.share:null,people:await q(people,[t.id,t.owner])}
+}
+function audience(e){
+  if(e.kind==='expense')return 'team'
+  if(e.data.visibility==='private'||e.personal&&!e.published)return null
+  return e.data.visibility==='public'&&(e.kind!=='story'||e.published)?'public':'team'
+}
+async function activity(q,t,uid,event,section,message,entry=null){
+  if(event)await q('insert into travelbook.activity(trip,actor,entry,audience,section,message) values ($1,$2,$3,$4,$5,$6)',[t.id,uid,entry,event,section,message])
 }
 function expense(e,t,old,stops,members){
   const prev=old?.data
   const stop=e.stop?stops.find(s=>s.id===e.stop):null
   check(!e.stop||stop,'Stopp fehlt.')
   const keep=prev&&prev.stop===(e.stop||null)&&!e.resetRate
-  const fx=keep?prev.fx:stop?(t.fx.perStop?stop.data.fx:t.fx):e.useTrip?t.fx:{currency:'EUR',rate:'1'}
+  const fx=keep?prev.fx:!stop&&e.useTrip===false?{currency:'EUR',rate:'1'}:expenseProfile(t,stops,e)
   check(fx&&[fx.currency,'EUR'].includes(e.currency)&&positive(e.amount),'Betrag oder Kurs ungültig.')
   const value=convert(e.amount,e.currency,profile(fx))
   check(Number(value.amount)>0,'Betrag ist zu klein.')
@@ -68,15 +91,15 @@ function expense(e,t,old,stops,members){
   const participants=e.shared?[...new Set(e.people||[])]:[]
   const valid=id=>members.some(p=>p.id===id)||prev?.people.includes(id)||prev?.payer===id
   check((!payer||valid(payer))&&participants.every(valid),'Person ist nicht mehr auf dieser Reise.')
-  return {...value,payer,shared:!!e.shared,people:participants,stop:e.stop||null,useTrip:keep?prev.useTrip:!!e.useTrip,category:e.category,tripWide:!!e.tripWide}
+  return {...value,payer,shared:!!e.shared,people:participants,stop:e.stop||null,category:e.category,tripWide:!!e.tripWide}
 }
 async function attachments(q,t,e,old,uid){
   check(Array.isArray(e.files||[])&&(e.files||[]).length<=24,'Maximal 24 Dateien pro Eintrag.')
   const files=[]
   for(const f of e.files||[]){
-    const [file]=await q('select id,mime,author from travelbook.media where id=$1 and trip=$2 and entry=$3',[uuid(f.id),t.id,e.id])
+    const [file]=await q('select id,mime,author,name from travelbook.media where id=$1 and trip=$2 and entry=$3',[uuid(f.id),t.id,e.id])
     allow(file&&(file.author===uid||old?.data.files?.some(a=>a.id===file.id)))
-    files.push({id:file.id,mime:file.mime,highlight:!!f.highlight})
+    files.push({id:file.id,mime:file.mime,name:file.name,highlight:!!f.highlight})
   }
   return files
 }
@@ -108,8 +131,14 @@ async function save(q,t,uid,e,old,action){
       for(const url of links.split(/\s+/).filter(Boolean))check(/^https?:\/\/[^\s]+$/i.test(url)&&URL.canParse(url),'Links müssen mit https:// oder http:// beginnen.')
       Object.assign(data,{body:text(e.body,false,30000),links,files:await attachments(q,t,e,old,uid)})
       if(kind==='plan'){
-        check(['Ort','Unterkunft','Aktivität','Restaurant','To-do','Idee'].includes(e.type))
-        Object.assign(data,{type:e.type,done:!!e.done,rank:Number.isFinite(e.rank)?e.rank:Date.now()})
+        const type=text(e.type,true,60)
+        const existing=[...planTypes,...t.plan_types].find(v=>v.toLowerCase()===type.toLowerCase())
+        const legacy=['Ort','Restaurant','To-do','Idee'].includes(type)
+        if(!existing&&(!legacy||e.addType)){
+          check(t.plan_types.length<100,'Maximal 100 zusätzliche Planungsarten pro Reise.')
+          await q('update travelbook.trips set plan_types=array_append(plan_types,$2) where id=$1',[t.id,type])
+        }
+        Object.assign(data,{type:existing||type,estimate:optionalEuro(e.estimate),done:!!e.done,rank:Number.isFinite(e.rank)?e.rank:Date.now()})
       }else{
         if(!old&&e.source){
           const [plan]=await q(entries+" and kind='plan' and id=$2",[t.id,uuid(e.source)])
@@ -119,6 +148,7 @@ async function save(q,t,uid,e,old,action){
           source=plan.id;personal=plan.data.visibility==='private'
         }
         data.highlight=!!e.highlight
+        if(old?.data.convertedFromPlan)data.convertedFromPlan=true
         if(action==='publish')published=published||new Date().toISOString()
         if(action==='withdraw')published=null
       }
@@ -131,6 +161,39 @@ async function save(q,t,uid,e,old,action){
     const inserted=await q('insert into travelbook.entries (id,trip,author,kind,day,source,personal,published,data) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) on conflict do nothing returning id',[id,t.id,uid,kind,day,source,personal,published,data])
     if(!inserted.length)conflict()
   }
+  const scope=audience({kind,data,personal,published})
+  const section=kind==='expense'?'kosten':kind==='stop'?'stopps':!day?'ideen':'tag'
+  const subject={plan:'Planung',story:'Erlebnis',stop:'Stopp',expense:'Ausgabe'}[kind]
+  await activity(q,t,uid,scope,section,action==='publish'?'Erlebnis veröffentlicht':subject+(old?' geändert':' hinzugefügt'),id)
+  return {id}
+}
+
+async function convertPlan(q,t,uid,plan,version){
+  allow(plan)
+  if(plan.kind==='story'&&plan.data.convertedFromPlan)return {id:plan.id}
+  check(plan.kind==='plan'&&plan.day,'Die Planung braucht ein Datum.')
+  if(plan.version!==version)conflict()
+  const [story]=await q(entries+" and source=$2",[t.id,plan.id])
+  const {title,body,place,lat,lng,links,files,visibility}=plan.data
+  if(visibility!=='public'){
+    await q('update travelbook.comments set retained_visibility=$2 where entry=$1',[plan.id,visibility])
+  }
+  if(story){
+    allow(visible(story,uid,true))
+    const [hasComments]=await q('select id from travelbook.comments where entry=$1 limit 1',[plan.id])
+    check(!story.published||(!files?.length&&!hasComments),'Ziehe die Veröffentlichung zurück, bevor du Anhänge oder Kommentare übernimmst.')
+    const combined=[...story.data.files,...(files||[])]
+    check(combined.length<=24,'Bitte reduziere die Anhänge auf insgesamt 24 Dateien.')
+    await q('update travelbook.media set entry=$1 where trip=$2 and entry=$3',[story.id,t.id,plan.id])
+    await q('update travelbook.comments set entry=$1 where entry=$2',[story.id,plan.id])
+    await q('update travelbook.entries set data=$2,version=version+1 where id=$1',[story.id,{...story.data,files:combined}])
+    await q('delete from travelbook.entries where id=$1',[plan.id])
+  }else{
+    const data={title,body,place,lat,lng,links,files,visibility:'public',highlight:false,convertedFromPlan:true}
+    await q("update travelbook.entries set kind='story',personal=$2,data=$3,version=version+1 where id=$1",[plan.id,visibility==='private',data])
+  }
+  const id=story?.id||plan.id
+  await activity(q,t,uid,visibility==='private'?null:'team','tag','Planung in Erlebnis übernommen',id)
   return {id}
 }
 
@@ -147,6 +210,10 @@ export async function execute(q,uid,r){
     if(action==='file'){
       const t=trips.find(a=>a.id===r.trip)
       allow(t)
+      if(!r.entry){
+        allow(t.cover?.id===r.id)
+        return t.cover
+      }
       const [e]=await q(entries+' and id=$2',[t.id,uuid(r.entry)])
       allow(e&&visible(e,uid,t.editor))
       const file=e.data.files?.find(f=>f.id===r.id)
@@ -154,10 +221,20 @@ export async function execute(q,uid,r){
       return file
     }
     const result=[]
-    for(const t of trips)result.push(await project(q,t,uid))
+    for(const t of trips)result.push(await project(q,t,link?null:uid))
     return result
   }
   allow(uid)
+  if(action==='notificationsSeen'){
+    check(Array.isArray(r.ids)&&r.ids.length<=100&&r.ids.every(id=>typeof id==='string'&&/^\d{1,18}$/.test(id)))
+    await q(`insert into travelbook.activity_reads(person,activity)
+      select $1,a.id from travelbook.activity a join travelbook.trips t on t.id=a.trip
+      where a.id=any($2::bigint[]) and (t.owner=$1 or exists(
+        select from travelbook.members m where m.trip=t.id and m.person=$1
+        and (m.grant_id is null or (m.grant_id=t.share and a.audience='public'))
+      )) on conflict do nothing`,[uid,r.ids])
+    return {}
+  }
   if(action==='follow'){
     const [t]=await q('select id,owner from travelbook.trips where share=$1 for update',[uuid(link)])
     allow(t)
@@ -168,8 +245,11 @@ export async function execute(q,uid,r){
   if(action==='create'){
     const d=r.data
     check(date(d.start)<=date(d.end),'Ende liegt vor Beginn.')
-    const result=await q('insert into travelbook.trips(id,owner,title,start_date,end_date,fx) values($1,$2,$3,$4,$5,$6) on conflict do nothing returning id',[trip,uid,text(d.title,true),d.start,d.end,{...profile(d.fx),perStop:!!d.fx.perStop}])
-    if(!result.length)conflict()
+    const result=await q('insert into travelbook.trips(id,owner,title,start_date,end_date,fx,budget) values($1,$2,$3,$4,$5,$6,$7) on conflict do nothing returning id',[trip,uid,text(d.title,true),d.start,d.end,{...profile(d.fx),perStop:!!d.fx.perStop},optionalEuro(d.budget)])
+    if(!result.length){
+      const [created]=await q('select owner from travelbook.trips where id=$1',[trip])
+      if(created?.owner!==uid)conflict()
+    }
     return {id:trip}
   }
   const [t]=await q('select '+tripFields+' from travelbook.trips t where id=$1 for update',[trip])
@@ -185,6 +265,7 @@ export async function execute(q,uid,r){
       const [person]=await q('select id from auth.users where lower(email)=lower($1) and email_confirmed_at is not null and deleted_at is null',[text(r.email,true,320)])
       check(person&&person.id!==uid,'Kein anderes bestätigtes Konto unter dieser Adresse gefunden.')
       await q('insert into travelbook.members(trip,person) values($1,$2) on conflict(trip,person) do update set grant_id=null',[trip,person.id])
+      await activity(q,t,uid,'team','tag','Mitreisende hinzugefügt')
     }else if(action==='remove'){
       await q('delete from travelbook.members where trip=$1 and person=$2',[trip,uuid(r.person)])
     }else{
@@ -200,28 +281,58 @@ export async function execute(q,uid,r){
     const [outside]=await q(`select id from travelbook.entries where trip=$1 and (day<$2 or day>$3 or (kind='stop' and (data->>'until')::date>$3)) and not(kind='expense' and (data->>'tripWide')::boolean) limit 1`,[trip,d.start,d.end])
     check(!outside,'Es liegen noch Einträge außerhalb des neuen Reisezeitraums.')
     if(!t.fx.perStop&&d.fx.perStop)await q(`update travelbook.entries set data=jsonb_set(data,'{fx}',$2::jsonb),version=version+1 where trip=$1 and kind='stop'`,[trip,profile(t.fx)])
-    await q('update travelbook.trips set title=$1,start_date=$2,end_date=$3,fx=$4,version=version+1 where id=$5',[text(d.title,true),d.start,d.end,{...profile(d.fx),perStop:!!d.fx.perStop},trip])
+    let cover=t.cover
+    if(d.cover===null)cover=null
+    if(d.cover&&d.cover!==t.cover?.id){
+      const [file]=await q('select id,mime,name from travelbook.media where id=$1 and trip=$2 and entry=$2 and author=$3',[uuid(d.cover),trip,uid])
+      allow(file?.mime.startsWith('image/'))
+      cover=file
+    }
+    const budget=d.budget===undefined?t.budget:optionalEuro(d.budget)
+    const scope=t.title!==d.title.trim()||t.start!==d.start||t.end!==d.end||cover?.id!==t.cover?.id?'public':'team'
+    await q('update travelbook.trips set title=$1,start_date=$2,end_date=$3,fx=$4,version=version+1,budget=$6,cover=$7 where id=$5',[text(d.title,true),d.start,d.end,{...profile(d.fx),perStop:!!d.fx.perStop},trip,budget,cover])
+    await activity(q,t,uid,scope,'tag','Reiseinformationen geändert')
     return {}
+  }
+  if(action==='budget'){
+    if(t.version!==r.version)conflict()
+    await q('update travelbook.trips set budget=$2,version=version+1 where id=$1',[trip,optionalEuro(r.budget)])
+    await activity(q,t,uid,'team','kosten','Budget geändert')
+    return {}
+  }
+  if(action==='uploadCover'){
+    check(r.mime?.startsWith('image/'),'Bitte ein Bild auswählen.')
+    r.entry=trip
+  }
+  if(action==='upload'||action==='uploadCover'){
+    const [existing]=await q(entries+' and id=$2',[trip,uuid(r.entry)])
+    if(action==='upload'){
+      allow(r.entry!==trip)
+      if(existing)allow(visible(existing,uid,true)&&['story','plan'].includes(existing.kind))
+    }
+    const [file]=await q('select * from travelbook.media where id=$1',[uuid(r.id)])
+    if(file)allow(file.author===uid&&file.entry===r.entry&&file.trip===trip&&file.mime===r.mime)
+    else await q('insert into travelbook.media(id,trip,entry,author,mime,name) values($1,$2,$3,$4,$5,$6)',[r.id,trip,r.entry,uid,r.mime,text(r.name,false,255)||null])
+    return {existing:!!file}
   }
   const [old]=await q(entries+' and id=$2',[trip,uuid(r.entry)])
   if(old)allow(visible(old,uid,true))
-  if(action==='upload'){
-    if(old)allow(['story','plan'].includes(old.kind))
-    const [file]=await q('select * from travelbook.media where id=$1',[uuid(r.id)])
-    if(file)allow(file.author===uid&&file.entry===r.entry&&file.trip===trip&&file.mime===r.mime)
-    else await q('insert into travelbook.media(id,trip,entry,author,mime) values($1,$2,$3,$4,$5)',[r.id,trip,r.entry,uid,r.mime])
-    return {existing:!!file}
+  if(action==='convert'){
+    return convertPlan(q,t,uid,old,r.version)
   }
   if(action==='comment'){
     allow(old&&['plan','story'].includes(old.kind))
-    await q('insert into travelbook.comments(id,entry,author,body) values($1,$2,$3,$4) on conflict do nothing',[uuid(r.id),r.entry,uid,text(r.body,true,4000)])
+    const inserted=await q('insert into travelbook.comments(id,entry,author,body) values($1,$2,$3,$4) on conflict do nothing returning id',[uuid(r.id),r.entry,uid,text(r.body,true,4000)])
+    if(inserted.length)await activity(q,t,uid,audience(old),old.day?'tag':'ideen','Kommentar hinzugefügt',old.id)
     return {}
   }
   if(action==='delete'){
     allow(old)
     if(old.version!==r.version)conflict()
     if(old.kind==='stop')check(!(await q("select id from travelbook.entries where trip=$1 and kind='expense' and data->>'stop'=$2 limit 1",[trip,old.id])).length,'Diesem Stopp sind noch Ausgaben zugeordnet.')
-    await q('delete from travelbook.entries where id=$1',[old.id]);return {}
+    await q('delete from travelbook.entries where id=$1',[old.id])
+    await activity(q,t,uid,audience(old),old.kind==='expense'?'kosten':old.kind==='stop'?'stopps':old.day?'tag':'ideen','Eintrag entfernt')
+    return {}
   }
   check(['save','publish','withdraw'].includes(action)&&r.data.id===r.entry)
   return save(q,t,uid,r.data,old,action)

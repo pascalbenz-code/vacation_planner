@@ -8,7 +8,6 @@ export function Entry({t,e,feed=false,plans}){
  const {run,busy,open,trips,refresh}=useBook()
  const [comment,input]=useState(''),[comments,expand]=useState(false)
  const edit=t.editor,plan=e.kind==='plan',story=e.kind==='story',stop=e.kind==='stop'
- const existing=plan&&t.items.find(a=>a.source===e.id)
  const modify=patch=>run(()=>saveItem(t.id,{...e,...patch}),'Gespeichert')
  const move=n=>{
    const i=plans.findIndex(p=>p.id===e.id)
@@ -18,14 +17,12 @@ export function Entry({t,e,feed=false,plans}){
    modify({rank:next?(other.rank+next.rank)/2:other.rank+n*1024})
  }
  function experience(){
-   if(existing)return open({kind:'story',t,item:existing})
    run(async()=>{
-    const {day,title,body,place,lat,lng,links}=e
-    const saved=await saveItem(t.id,{id:uuid(),kind:'story',day,title,body,place,lat,lng,links,visibility:'public',source:e.id})
+    const saved=await api({action:'convert',trip:t.id,entry:e.id,version:e.version})
     const data=await refresh()
     const item=data?.find(a=>a.id===t.id)?.items.find(x=>x.id===saved.id)
     if(item)open({t,kind:'story',item})
-   },'Entwurf angelegt',false)
+   },'',false)
  }
  const person=id=>t.people?.find(p=>p.id===id)?.name||'Mitreisende'
  const notes=e.comments||[]
@@ -45,10 +42,10 @@ export function Entry({t,e,feed=false,plans}){
  {e.place&&<p className="row compact"><MapPin size={16}/>{e.place}</p>}</div>
  {e.body&&<div className="prose">{e.body}</div>}
  {e.links?.split(/\s+/).filter(Boolean).map((a,i)=><a key={i} href={a} target="_blank" rel="noopener noreferrer">{a}</a>)}
- {e.files?.length>0&&<div className="gallery">{e.files.map(f=><div key={f.id}>{f.highlight&&<small className="pink">★ Highlight</small>}<Media large file={f} trip={t.id} entry={e.id} alt={e.title}/></div>)}</div>}
+ {e.files?.length>0&&<div className="gallery">{e.files.map(f=><div key={f.id}>{f.highlight&&<small className="pink">★ Highlight</small>}<Media large actions file={f} trip={t.id} entry={e.id} alt={e.title}/></div>)}</div>}
  {plan&&e.type==='To-do'&&(edit?<Check value={e.done} onChange={done=>modify({done})}>Erledigt</Check>:<small>{e.done?'Erledigt':'Offen'}</small>)}
  {!stop&&<div className="row compact">
- {edit&&plan&&e.day&&<Button icon={CheckCircle} disabled={busy} onClick={experience}>{existing?'Erlebnis öffnen':'Als erlebt übernehmen'}</Button>}
+ {edit&&plan&&e.day&&<Button icon={CheckCircle} disabled={busy} onClick={experience}>Als erlebt übernehmen</Button>}
  {edit&&plans?.length>1&&[-1,1].map(n=><Button key={n} icon={n<0?ArrowUp:ArrowDown} styleName="ghost" disabled={busy||!plans[plans.indexOf(e)+n]} label={n<0?'Nach oben':'Nach unten'} onClick={()=>move(n)}/>)}
  {feed&&trips.some(a=>a.editor)&&<Button icon={Bookmark} onClick={()=>open({kind:'remember',item:e})}>Ort merken</Button>}
  {(edit||notes.length>0)&&<Button icon={MessageCircle} label="Kommentare" styleName="ghost" aria-expanded={comments} onClick={()=>expand(!comments)}>{notes.length}</Button>}
@@ -83,7 +80,10 @@ export function Journal({t,tab,day}){
  <input aria-label="Reisetag" type="date" min={t.start} max={t.end} value={day} onChange={e=>{const d=e.target.value;if(d>=t.start&&d<=t.end)jump(d)}}/></label>
  <Button icon={ArrowRight} disabled={day>=t.end} label="Nächster Tag" onClick={()=>jump(shift(day,1))}/>
  </div>
- {t.editor&&<div className="row quick-actions"><Button styleName="primary" icon={Camera} onClick={()=>add('quick')}>Schnelleintrag</Button><Button icon={Plus} onClick={()=>add('plan')}>Plan</Button><Button icon={Plus} onClick={()=>add('story')}>Erlebnis</Button></div>}
+ <div className="row">
+ {t.editor&&<Button styleName="primary" icon={Camera} onClick={()=>add('quick')}>Schnelleintrag</Button>}
+ <a className="btn" href={'#/'+tripPath(t,'ideen',day)}>Ideen</a>
+ </div>
  </>:<div className="row between"><h2>{ideas?'Ideen ohne Datum':stops?'Stationen':'Reisechronik'}</h2>
  {t.editor&&(ideas||stops)&&<Button styleName="primary" icon={Plus} onClick={()=>add(ideas?'plan':'stop')}>{ideas?'Idee':'Stopp'}</Button>}
  {history&&t.editor&&<div className="row"><Button icon={Star} aria-pressed={stars} onClick={()=>toggle(!stars)}>Highlights</Button><Button icon={Printer} onClick={()=>open({kind:'album',t})}>Album</Button></div>}</div>}

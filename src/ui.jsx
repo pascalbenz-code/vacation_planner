@@ -1,4 +1,4 @@
-import React,{createContext,useContext,useState,useEffect,useRef} from 'react'
+import React,{createContext,useContext,useId,useState,useEffect,useRef} from 'react'
 import {X,LoaderCircle,MapPin,ImageOff} from 'lucide-react'
 import {api,link} from './client'
 export const Book=createContext(null)
@@ -17,11 +17,12 @@ export function Sheet({title,children,dirty=false}){
 }
 export function Feedback(){const {error,busy}=useBook();return <>{error&&<p role="alert">{error}</p>}{busy&&<p role="status"><LoaderCircle className="spin"/> Einen Moment …</p>}</>}
 export function Field({label,value,onChange,options,...props}){
- const common={value:value??'',onChange:e=>onChange(e.target.value),...props}
- return <label>{label}{options?<select {...common}>{options.map(o=>{const [key,label]=Array.isArray(o)?o:[o,o];return <option key={key} value={key}>{label}</option>})}</select>:props.rows?<textarea {...common}/>:<input {...common}/>}</label>
+ const id=useId()
+ const common={value:value??'',onChange:e=>onChange(e.target.value),'aria-labelledby':id,...props}
+ return <label><span id={id}>{label}</span>{options?<select {...common}>{options.map(o=>{const [key,label]=Array.isArray(o)?o:[o,o];return <option key={key} value={key}>{label}</option>})}</select>:props.rows?<textarea {...common}/>:<input {...common}/>}</label>
 }
 export function Check({value,onChange,children}){return <label className="check"><input type="checkbox" checked={!!value} onChange={e=>onChange(e.target.checked)}/>{children}</label>}
-export function Media({file,trip,entry,alt,large=false}){
+export function Media({file,trip,entry,alt,large=false,actions=false}){
  const [src,setSrc]=useState(null)
  const host=useRef(),share=link()
  useEffect(()=>{
@@ -37,6 +38,14 @@ export function Media({file,trip,entry,alt,large=false}){
   },{rootMargin:'200px'})
   obs.observe(host.current)
   return ()=>{live=false;obs.disconnect();if(url)URL.revokeObjectURL(url)}
- },[file.id,trip,entry,share])
- return <div ref={host} className={'media '+(large?'large':'')}>{src===null?<LoaderCircle className="spin"/>:!src?<ImageOff aria-label="Datei nicht verfügbar"/>:file.mime.startsWith('video')?<video src={src} playsInline controls aria-label={alt}/>:<img src={src} alt={alt}/>}</div>
+ },[file.id,file.blob,trip,entry,share])
+ const extension={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4','video/webm':'webm'}[file.mime]||'bin'
+ const name=file.name||file.blob?.name||'Anhang.'+extension
+ return <>
+ <div ref={host} className={'media '+(large?'large':'')}>{src===null?<LoaderCircle className="spin"/>:!src?<ImageOff aria-label="Datei nicht verfügbar"/>:file.mime.startsWith('video')?<video src={src} playsInline controls aria-label={alt}/>:<img src={src} alt={alt}/>}</div>
+ {actions&&src&&<div className="row compact media-actions">
+  <a className="btn ghost" href={src} target="_blank" rel="noopener noreferrer" aria-label={name+' öffnen'}>Öffnen</a>
+  <a className="btn ghost" href={src} download={name} aria-label={name+' herunterladen'}>Herunterladen</a>
+ </div>}
+ </>
 }

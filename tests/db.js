@@ -1,5 +1,5 @@
 import {PGlite} from '@electric-sql/pglite'
-import {readFile} from 'node:fs/promises'
+import {readFile,readdir} from 'node:fs/promises'
 import {execute} from '../supabase/functions/travelbook/api.js'
 export const id=()=>crypto.randomUUID()
 export async function setup(){
@@ -7,7 +7,10 @@ export async function setup(){
   await db.exec(`create role anon;create role authenticated;create schema auth;create schema storage;
   create table storage.buckets(id text primary key,name text,public boolean);
   create table auth.users(id uuid primary key,email text,email_confirmed_at timestamp default now(),deleted_at timestamp,raw_user_meta_data jsonb);`)
-  await db.exec(await readFile('supabase/migrations/20261227181347_travelbook.sql','utf8'))
+  const directory='supabase/migrations'
+  for(const name of (await readdir(directory)).filter(n=>n.endsWith('.sql')).sort()){
+    await db.exec(await readFile(directory+'/'+name,'utf8'))
+  }
   const users={}
   for(const name of ['Pascal','Sabrina','Robin','Arianna']){
     users[name]=id()

@@ -1,6 +1,29 @@
 import Decimal from 'decimal.js'
 
 export const categories = ['Unterkunft','An- und Abreise','Transport vor Ort','Essen und Getränke','Aktivitäten und Eintritte','Einkäufe','Reisevorbereitung','Sonstiges']
+export const planTypes = ['Transfer','Unterkunft','Aktivität','Verpflegung']
+
+export function stopCurrency(trip, stop) {
+  const fx = stop?.data?.fx ?? stop?.fx
+  return trip.fx.perStop && fx ? fx : trip.fx
+}
+
+export function expenseProfile(trip, stops, expense) {
+  const stop = stops.find(s => s.id === expense.stop)
+  if (stop || expense.tripWide || !trip.fx.perStop) return stopCurrency(trip, stop)
+  const atDate = stops.filter(s => s.day <= expense.day && (s.data?.until ?? s.until) >= expense.day)
+  return stopCurrency(trip, atDate.length === 1 ? atDate[0] : null)
+}
+
+export function budgetBreakdown(budget, items, plans) {
+  const spent = new Decimal(total(items))
+  const planned = plans.reduce((sum, e) => sum.plus(e.estimate || 0), new Decimal(0))
+  const delta = new Decimal(budget).minus(spent).minus(planned)
+  return {
+    spent: spent.toFixed(2), planned: planned.toFixed(2),
+    available: Decimal.max(0, delta).toFixed(2), excess: Decimal.max(0, delta.neg()).toFixed(2)
+  }
+}
 export function digits(currency) {
   return new Intl.NumberFormat('de-DE',{style:'currency',currency}).resolvedOptions().maximumFractionDigits
 }
