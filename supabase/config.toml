@@ -1,0 +1,9 @@
+project_id = "my-travelbook"
+
+[auth]
+site_url = "http://127.0.0.1:5173"
+
+[functions.travelbook]
+verify_jwt = false
+entrypoint = "./functions/travelbook/index.ts"
+import_map = "./functions/travelbook/deno.json"

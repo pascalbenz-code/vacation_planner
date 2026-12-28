@@ -1,30 +1,60 @@
 # my Travelbook
 
-[Designreferenz öffnen](https://vacationplanner-nine.vercel.app) · [Verbindliche UI/UX-Vorgaben](docs/UI_UX_DESIGN_GUIDELINES.md) · [CSS-Tokens](src/tokens.css) · [Technischer Entwurf](docs/ARCHITECTURE.md)
+[App](https://vacationplanner-nine.vercel.app/) · [Designreferenz](https://vacationplanner-nine.vercel.app/design/) · [UI-Vorgaben](docs/UI_UX_DESIGN_GUIDELINES.md) · [Architektur und Abnahme](docs/ARCHITECTURE.md)
 
-Der erste Projektstand dokumentiert die Benutzeroberfläche der künftigen kollaborativen Reisetagebuch-App. In der Referenz lassen sich Farbwerte kopieren, [App-Logo](docs/reference/mark.svg) und [Schriftzug](docs/reference/wordmark.svg) herunterladen sowie Formulare, Statusmeldungen und Dialoge erproben. Sie enthält keine Benutzerkonten, Reisedaten oder schreibenden Schnittstellen. Alle Beispiele sind flüchtig.
+Mit my Travelbook planen Reisegruppen ihre Tage, dokumentieren Erlebnisse und rechnen Ausgaben in EUR ab. Die App verwendet React und Vite auf Vercel. Supabase stellt Auth, PostgreSQL, den privaten Medienspeicher und die Edge Function `travelbook` bereit. Leaflet lädt Kartenkacheln von OpenStreetMap.
 
-## Lokal starten
+## Einstieg
 
-Die Referenz nutzt HTML, CSS und JavaScript ohne Laufzeitabhängigkeiten. Der Build benötigt Node.js ab 22. Für den lokalen Webserver eignet sich Python 3.
+1. Konto anlegen, die Adresse per E-Mail bestätigen und anmelden. Beim Anlegen einer Reise gilt die Richtung „1 EUR = X Einheiten der Landeswährung“.
+2. Unter „Teilen“ fügt der Ersteller registrierte Personen anhand der bestätigten E-Mail direkt hinzu. Sie sehen die Reise in ihrer Übersicht. Es wird keine Einladung per E-Mail verschickt.
+3. Der Leselink zeigt ausschließlich öffentliche Inhalte. Angemeldete Leser können der Reise folgen. Ein Widerruf entfernt auch die darüber erteilten Lesezugänge.
+4. Über „Als erlebt übernehmen“ entsteht ein Entwurf ohne Kommentare und Anhänge des Plans. „Veröffentlichen“ gibt ihn für die ausgewählte Gruppe frei.
+5. Für Offline-Einträge die App einmal online öffnen. Der Service Worker speichert die App-Hülle. IndexedDB hält je Konto die Reiseliste mit Zeiträumen sowie ausstehende Schnelleinträge und Fotos vor. Zum Synchronisieren die App mit Internetzugang öffnen. Vor dem Löschen von Browserdaten alle Entwürfe übertragen.
+6. Unter „Chronik“ lassen sich Alben über den Druckdialog als PDF sichern. Eine exportierte Datei bleibt nach Widerruf eines Leselinks außerhalb der App verfügbar.
 
-```sh
-node scripts/build.mjs
-python3 -m http.server 4182 --bind 127.0.0.1 --directory dist
-```
+## Lokale Einrichtung
 
-[Lokale Referenz öffnen](http://127.0.0.1:4182). Nach Änderungen erneut bauen und neu laden. Vercel führt denselben Build aus und liefert ausschließlich `dist/` aus. Die Referenz benötigt keine Secrets, Supabase-Migrationen oder externen Schrift- und Bilddienste.
-
-## Tests
-
-`node tests/contrast.mjs` prüft die Farbpaare ohne weitere Pakete. Für den optionalen Browsertest muss Playwright im Node-Suchpfad verfügbar sein. In einer frischen Entwicklungsumgebung kann es mit `npm install --no-save --package-lock=false playwright@1.62.1` und `npx playwright install chromium webkit` eingerichtet werden. Bei laufendem lokalem Server in einem zweiten Terminal ausführen.
+Benötigt werden Node.js 24 mit npm und für eine eigene lokale Supabase-Instanz Docker und die Supabase CLI. Im Projektverzeichnis ausführen.
 
 ```sh
-node tests/reference.cjs
-# Alternativ mit dem installierten Chromium
-CHROMIUM=/usr/bin/chromium node tests/reference.cjs
+npm ci
+supabase start
+supabase status
+cp .env.example .env.local
 ```
 
-Die Tests prüfen fünf Kapitel, sichtbare Zielgrößen und horizontalen Überlauf in zwölf Fenstergrößen. Weitere Prüfungen betreffen Kopierfeedback, Formatwechsel, Formfehler, Dialoge, Escape, Fokusrückgabe und Downloads.
+Die lokale API-URL und den öffentlichen Publishable Key aus der Statusausgabe in `.env.local` eintragen. Das Projekt verwendet das Schema `travelbook`. Die Datei `supabase/migrations/20261227181347_travelbook.sql` beschreibt die bereits in Produktion registrierte Migration. Ein neues lokales Projekt erhält das Schema beim ersten Start. Keine Wiederholung auf dem gehosteten Projekt.
 
-Version 1.1 bestand die 32 Kontrastprüfungen und den Browsertest in Chromium 156 mit emulierten Fenstergrößen und reduzierter Bewegung. Die Farb- und Markenänderung betrifft nur die öffentliche Referenz. Berechtigungen und Supabase bleiben unverändert. WebKit, echte iPhones, Bildschirmtastatur, Screenreader und der spätere fachliche Ablauf sind noch offen. Das Ergebnis ist kein Nachweis vollständiger WCAG-Konformität.
+In zwei Terminals die Function und die App starten.
+
+```sh
+supabase functions serve travelbook
+```
+
+```sh
+npm run dev
+```
+
+[Lokale App](http://127.0.0.1:5173/). Für die Offline-Funktionen den Produktionsbuild mit `npm run build` und `npm run preview -- --port 4210` verwenden. Die Designreferenz liegt im Build unter `/design/`.
+
+## Tests mit isolierten Daten
+
+`npm test` startet die Kontrasttests und die Datenbank-, Karten-, Berechtigungs- und Geldtests. PGlite verwendet temporäre In-Memory-Datenbanken. Der ergänzende Test `node tests/edge.mjs` benötigt Deno 2 und prüft die HTTP-Verarbeitung mit lokalem Auth- und Storage-Ersatz sowie dem PostgreSQL-Treiber. Über `DENO` lässt sich ein eigener Binärpfad setzen.
+
+Bei laufender Build-Vorschau auf Port 4210 und installiertem Chromium ausführen.
+
+```sh
+CHROMIUM=/usr/bin/chromium node tests/browser.js
+CHROMIUM=/usr/bin/chromium GUIDE_URL=http://127.0.0.1:4210/design/ node tests/reference.cjs
+```
+
+Der App-Browsertest fängt Supabase-Anfragen ab und verwendet vier lokale Testkonten. Er prüft unter anderem die Erfassung bei Verbindungsverlust. Die Kartenkacheln bleiben im Test deaktiviert. Der Referenztest prüft fünf Kapitel in zwölf Fenstergrößen und läuft bei installiertem Playwright-WebKit auch damit.
+
+## Betrieb
+
+- Vercel baut mit `npm run build` nach `dist/`. `VITE_SUPABASE_URL` und `VITE_SUPABASE_PUBLISHABLE_KEY` sind öffentliche Frontend-Konfiguration. Bei Projektwechsel auch die Content Security Policy in `vercel.json` und die zulässigen Auth-Weiterleitungen anpassen.
+- Die Edge Function nutzt die von Supabase bereitgestellten Variablen `SUPABASE_URL`, `SUPABASE_DB_URL` und `SUPABASE_SERVICE_ROLE_KEY`. Administrative Schlüssel gehören ausschließlich auf den Server. Die Function prüft den Benutzer mit Auth oder validiert den Leselink selbst. RLS und fehlende Schema-Rechte sperren direkte Zugriffe.
+- `IMAGE_MB` und `VIDEO_MB` begrenzen Dateien standardmäßig auf 10 bzw. 32 MiB. `MEDIA_TYPES` kann die erlaubten MIME-Typen als kommagetrennte Teilmenge von JPEG, PNG, WebP, MP4 und WebM einschränken. Die Plattformlimits gelten zusätzlich.
+- Die App lädt Änderungen bei Fokus und während der Nutzung alle 25 Sekunden. Schreibzugriffe prüfen die Version. Bei einem Konflikt eigene Texte vor dem Neuladen sichern.
+- Vor breiter Nutzung die Zustellung der Bestätigungsmails, die Weiterleitungs-URL und die Kontingente des E-Mail-Anbieters und des Kartendienstes prüfen. Die automatisierten Tests verwenden keine echten Postfächer.

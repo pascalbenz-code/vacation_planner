@@ -72,11 +72,17 @@ Alle interaktiven Varianten benötigen Standard-, Hover-, Tastaturfokus-, Druck-
 
 ## Implementierter Stand der Referenz
 
-Die [interaktive Dokumentation](reference/index.html) zeigt fünf Kapitel. Ihre Kapitelnavigation ist eine Dokumentnavigation, die spätere mobile App erhält eine eigene Hauptnavigation. Das Bild der Alpen dient als dekoratives Titelbild der Dokumentation. Die Symbole folgen einem 24er-Raster mit abgerundeten Linienenden.
+Die [interaktive Dokumentation](reference/index.html) zeigt fünf Kapitel. Ihre Kapitelnavigation ist eine Dokumentnavigation, die mobile App hat eine eigene Hauptnavigation. Das Bild der Alpen dient als dekoratives Titelbild der Dokumentation. Die Symbole folgen einem 24er-Raster mit abgerundeten Linienenden.
 
 - `.wrap` begrenzt die Dokumentation auf 1120px. `.swatches` und `.caption` gruppieren Farbfelder mit Wert und Kopieraktion. `.switch` bezeichnet hier eine segmentierte Einfachauswahl mit aria-pressed.
 - `.btn`, `.primary` und `.danger` bilden sekundäre, primäre und destruktive Aktionen ab. `.panel`, `.fields` und `.check` gruppieren zusammengehörige native Eingaben. `.badges` zeigt den Übertragungsstatus.
 - Das native `dialog` erscheint unten auf dem Telefon und zentriert ab 36rem. `#notice` meldet kurze Bestätigungen, `#hint` hält Eingabefehler am Feld sichtbar. Die beispielhaften Interaktionen in [guide.js](reference/guide.js) ändern ausschließlich die aktuelle Darstellung.
 - [guide.css](reference/guide.css) enthält die Darstellung dieser Beispiele. Die Tokenwerte stammen aus der gemeinsamen CSS-Datei.
 
-Der Komponentenvertrag beschreibt zusätzlich die für die spätere App erforderlichen Elemente. Die Beispiele der Referenz bilden daraus eine Auswahl.
+Der Komponentenvertrag beschreibt zusätzlich die für die App erforderlichen Elemente. Die Beispiele der Referenz bilden daraus eine Auswahl.
+
+## App und Testabdeckung
+
+Die App verwendet die zentralen Tokens in `src/tokens.css` und die Regeln in `src/app.css`. `src/ui.jsx` enthält die gemeinsamen Schaltflächen, Formularfelder, Dialoge, Medien, Fehler- und Leerzustände. Die Hauptnavigation liegt auf dem Telefon unten und ab 48rem im Kopfbereich. Die Reiter in der Reiseansicht steuern Tage, Ideen, Stopps, Chronik, Karte und bei Bearbeitungsrechten die Kosten.
+
+Im Chromium-Test werden Anmeldung, Reiseformular, Tagesansicht und Kosten in den acht vorgegebenen Größen und zusätzlich bei 844 × 390 auf horizontalen Überlauf geprüft. Die Sitzungen sind simuliert, die PostgreSQL-Datenbank ist lokal und flüchtig. Der Leselink zeigt keine Kosten. Der Test der Designreferenz umfasst zwölf Größen, Tastatur, Fokusrückgabe und Downloads. WebKit, echte iPhones, Bildschirmtastatur und Screenreader sind separat zu prüfen.
