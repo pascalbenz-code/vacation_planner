@@ -54,6 +54,7 @@ Der App-Browsertest fängt Supabase-Anfragen ab und verwendet vier lokale Testko
 ## Betrieb
 
 - Vercel baut mit `npm run build` nach `dist/`. `VITE_SUPABASE_URL` und `VITE_SUPABASE_PUBLISHABLE_KEY` sind öffentliche Frontend-Konfiguration. Bei Projektwechsel auch die Content Security Policy in `vercel.json` und die zulässigen Auth-Weiterleitungen anpassen.
+- Für Supabase Auth ist `https://vacationplanner-nine.vercel.app/` die öffentliche Zieladresse. Vercel leitet die frühere Domain `vacationplanner-pascal-benz-code.vercel.app` per HTTP 307 auf die öffentliche App weiter, damit Bestätigungslinks mit dem früheren Ziel die App erreichen.
 - Die Edge Function nutzt die von Supabase bereitgestellten Variablen `SUPABASE_URL`, `SUPABASE_DB_URL` und `SUPABASE_SERVICE_ROLE_KEY`. Administrative Schlüssel gehören ausschließlich auf den Server. Die Function prüft den Benutzer mit Auth oder validiert den Leselink selbst. RLS und fehlende Schema-Rechte sperren direkte Zugriffe.
 - `IMAGE_MB` und `VIDEO_MB` begrenzen Dateien standardmäßig auf 10 bzw. 32 MiB. `MEDIA_TYPES` kann die erlaubten MIME-Typen als kommagetrennte Teilmenge von JPEG, PNG, WebP, MP4 und WebM einschränken. Die Plattformlimits gelten zusätzlich.
 - Die App lädt Änderungen bei Fokus und während der Nutzung alle 25 Sekunden. Schreibzugriffe prüfen die Version. Bei einem Konflikt eigene Texte vor dem Neuladen sichern.

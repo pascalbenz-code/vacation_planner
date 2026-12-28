@@ -1,7 +1,7 @@
 import React,{useState,useEffect,useRef,useCallback,lazy,Suspense} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Plane,Newspaper,Map,CalendarDays,Wallet,Plus,ChevronRight,Settings,Users,LogOut,ArrowLeft,RefreshCw,WifiOff,Camera,Trash2} from 'lucide-react'
-import {auth,api,today,dayLabel,go,link,tripPath,queue,sync,get,set,del} from './client'
+import {auth,emailConfirmationCallback,api,today,dayLabel,go,link,tripPath,queue,sync,get,set,del} from './client'
 import {Book,Brand,Button,Empty,Feedback,useBook} from './ui'
 import {Editor,Access} from './Editor'
 import {Entry,Journal,Album,Remember} from './Journal'
@@ -49,7 +49,7 @@ function Trip({t,day,tab,login}){
  {tab==='karte'?<Suspense fallback={<p>Karte wird geladen …</p>}><MapView t={t} day={day}/></Suspense>:tab==='kosten'?<Costs t={t} day={day}/>:<Journal key={tab+day} t={t} tab={tab} day={day}/>}
  </div>
 }
-function Workspace({user,path}){
+function Workspace({user,path,confirmed}){
  const uid=user?.id,share=link()
  const [mode,id,tab='tag',selected]=path.split('/')
  const [trips,update]=useState([]),[loaded,ready]=useState(false),[modal,show]=useState(null),[login,ask]=useState(false)
@@ -132,6 +132,7 @@ function Workspace({user,path}){
  {user&&<Button icon={LogOut} label="Abmelden" styleName="ghost" onClick={()=>{if(confirm('Von my Travelbook abmelden?'))run(async()=>{await del('trips:'+uid).catch(()=>{});await auth.signOut({scope:'local'})},'',false)}}/>}
  </div></header>
  <main className="shell stack">
+ {confirmed&&<p className="notice" role="status">Deine E-Mail-Adresse ist bestätigt. Du bist angemeldet.</p>}
  {!online&&<p className="notice"><WifiOff/> Offline · Neue Schnelleinträge bleiben bis zur Übertragung auf diesem Gerät.</p>}
  {pending.length>0&&<div className="panel stack"><b>{pending.length} ausstehende Entwürfe</b>{pending.map(([key,{item,error}])=><div className="row between" key={key}><small>{item.title} · {dayLabel(item.day)} · {error?'Fehlgeschlagen – '+error:'Wartet'}</small><Button label="Entwurf löschen" icon={Trash2} onClick={()=>confirm('Lokalen Entwurf mit Fotos löschen?')&&run(async()=>{await del(key);queued(await queue(uid))})}/></div>)}<Button icon={RefreshCw} disabled={!online||busy} onClick={()=>run(syncNow)}>Erneut übertragen</Button></div>}
  {problem&&<div className="panel stack"><p role="alert">{problem}</p><Button onClick={refresh}>Erneut laden</Button></div>}
@@ -145,15 +146,27 @@ function Workspace({user,path}){
 }
 function App(){
  const [user,setUser]=useState(undefined),[path,setPath]=useState(location.hash.slice(2))
+ const [confirmation,setConfirmation]=useState(emailConfirmationCallback ? 'checking' : null)
  useEffect(()=>{
    const {data}=auth.onAuthStateChange((_,session)=>setUser(session?.user||null))
+   let mounted=true
+   if(emailConfirmationCallback){
+     auth.initialize().then(({error})=>{
+       if(!mounted)return
+       if(location.hash&&!location.hash.startsWith('#/')){
+         history.replaceState(history.state,'',location.pathname+location.search)
+       }
+       setPath(location.hash.slice(2))
+       setConfirmation(error?'failed':'confirmed')
+     })
+   }
    const route=()=>setPath(location.hash.slice(2))
    window.addEventListener('hashchange',route)
-   return ()=>{data.subscription.unsubscribe();window.removeEventListener('hashchange',route)}
+   return ()=>{mounted=false;data.subscription.unsubscribe();window.removeEventListener('hashchange',route)}
  },[])
- if(user===undefined)return <div className="shell"><Brand/></div>
- if(!user&&!link())return <Auth/>
- return <Workspace path={path} user={user} key={(user?.id||'guest')+link()}/>
+ if(user===undefined||confirmation==='checking')return <main className="shell"><Brand/>{emailConfirmationCallback&&<p role="status">E-Mail-Bestätigung wird geprüft …</p>}</main>
+ if(!user&&!link())return <Auth confirmationFailed={confirmation==='failed'}/>
+ return <Workspace path={path} user={user} confirmed={confirmation==='confirmed'&&!path} key={(user?.id||'guest')+link()}/>
 }
 createRoot(document.querySelector('#root')).render(<App/>)
 if(import.meta.env.PROD&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js')

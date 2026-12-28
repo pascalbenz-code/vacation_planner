@@ -2,6 +2,10 @@ import {createClient} from '@supabase/supabase-js'
 import {get,set,del,entries} from 'idb-keyval'
 const host=import.meta.env.VITE_SUPABASE_URL
 const key=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+// The auth client removes callback parameters after exchanging the session.
+const callbackParams = new URLSearchParams(location.hash.slice(1))
+export const emailConfirmationCallback = callbackParams.get('type') === 'signup'
+  || callbackParams.has('error_code') && !location.hash.startsWith('#/')
 export const auth=createClient(host,key).auth
 export const uuid=()=>crypto.randomUUID()
 export const today=()=>{const d=new Date();return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
