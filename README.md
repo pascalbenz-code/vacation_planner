@@ -47,6 +47,7 @@ Bei laufender Build-Vorschau auf Port 4210 und installiertem Chromium ausführen
 ```sh
 CHROMIUM=/usr/bin/chromium node tests/browser.js
 CHROMIUM=/usr/bin/chromium GUIDE_URL=http://127.0.0.1:4210/design/ node tests/reference.cjs
+CHROMIUM=/usr/bin/chromium node tests/service-worker.js
 ```
 
 Der App-Browsertest fängt Supabase-Anfragen ab und verwendet vier lokale Testkonten. Er prüft unter anderem die Erfassung bei Verbindungsverlust. Die Kartenkacheln bleiben im Test deaktiviert. Der Referenztest prüft fünf Kapitel in zwölf Fenstergrößen und läuft bei installiertem Playwright-WebKit auch damit.
@@ -58,4 +59,5 @@ Der App-Browsertest fängt Supabase-Anfragen ab und verwendet vier lokale Testko
 - Die Edge Function nutzt die von Supabase bereitgestellten Variablen `SUPABASE_URL`, `SUPABASE_DB_URL` und `SUPABASE_SERVICE_ROLE_KEY`. Administrative Schlüssel gehören ausschließlich auf den Server. Die Function prüft den Benutzer mit Auth oder validiert den Leselink selbst. RLS und fehlende Schema-Rechte sperren direkte Zugriffe.
 - `IMAGE_MB` und `VIDEO_MB` begrenzen Dateien standardmäßig auf 10 bzw. 32 MiB. `MEDIA_TYPES` kann die erlaubten MIME-Typen als kommagetrennte Teilmenge von JPEG, PNG, WebP, MP4 und WebM einschränken. Die Plattformlimits gelten zusätzlich.
 - Die App lädt Änderungen bei Fokus und während der Nutzung alle 25 Sekunden. Schreibzugriffe prüfen die Version. Bei einem Konflikt eigene Texte vor dem Neuladen sichern.
+- Beim Öffnen lädt der Service Worker die aktuelle Startseite vom Server. Ohne Verbindung verwendet er die gespeicherte Version. Ein App-Update kann bei geöffneten Tabs aktiviert werden. Die Tabs laden ihre Oberfläche bei der nächsten Navigation neu.
 - Vor breiter Nutzung die Zustellung der Bestätigungsmails, die Weiterleitungs-URL und die Kontingente des E-Mail-Anbieters und des Kartendienstes prüfen. Die automatisierten Tests verwenden keine echten Postfächer.
