@@ -116,24 +116,33 @@ async function attachments(q,t,e,old,uid){
   }
   return files
 }
+function entryVisibility(e,old,uid,kind){
+  const visibility=e.visibility
+  check(['team','public'].includes(visibility)||(kind==='plan'&&visibility==='private'&&(!old||old.author===uid)),'Sichtbarkeit nicht zulässig.')
+  return visibility
+}
 async function save(q,t,uid,e,old,action){
   const id=uuid(e.id)
+  const idea=e.kind==='idea'
+  const kind=idea?'plan':e.kind
+  if(idea)check(action==='save'&&!old?.day,'Nur eine Idee ohne Datum kann hier bearbeitet werden.')
   if(old){
-    allow(visible(old,uid,true)&&old.kind===e.kind)
+    allow(visible(old,uid,true)&&old.kind===kind)
     if(!e.version&&old.author===uid)return {id}
     if(old.version!==e.version)conflict()
   } else if(e.version)conflict()
-  const day=e.day?date(e.day):null
-  const kind=e.kind
+  const day=!idea&&e.day?date(e.day):null
   check(['plan','story','stop','expense'].includes(kind))
   check((!day&&kind==='plan')||(day&&((kind==='expense'&&e.tripWide)||(day>=t.start&&day<=t.end))),'Datum außerhalb der Reise.')
   let data={title:text(e.title,true)},published=old?.published||null,personal=old?.personal||false,source=old?.source||null
   if(kind==='expense'){
     data.category=await entryType(q,t,e.category,e.addType)
     Object.assign(data,await calculateCost(q,t,e,old?.data))
+  }else if(idea){
+    data={...old?.data,...data,body:text(e.body,false,30000),visibility:entryVisibility(e,old,uid,kind),
+      rank:Number.isFinite(e.rank)?e.rank:old?.data.rank??Date.now()}
   }else{
-    const visibility=e.visibility
-    check(['team','public'].includes(visibility)||(kind==='plan'&&visibility==='private'&&(!old||old.author===uid)),'Sichtbarkeit nicht zulässig.')
+    const visibility=entryVisibility(e,old,uid,kind)
     Object.assign(data,location(e),{visibility})
     if(kind==='stop'){
       check(date(e.until)>=day&&e.until<=t.end,'Zeitraum des Stopps prüfen.')
@@ -179,7 +188,7 @@ async function save(q,t,uid,e,old,action){
   }
   const scope=audience({kind,data,personal,published})
   const section=kind==='expense'?'kosten':kind==='stop'?'stopps':!day?'ideen':'tag'
-  const subject={plan:'Planung',story:'Erlebnis',stop:'Stopp',expense:'Ausgabe'}[kind]
+  const subject=idea?'Idee':{plan:'Planung',story:'Erlebnis',stop:'Stopp',expense:'Ausgabe'}[kind]
   await activity(q,t,uid,scope,section,action==='publish'?'Erlebnis veröffentlicht':subject+(old?' geändert':' hinzugefügt'),id)
   return {id}
 }

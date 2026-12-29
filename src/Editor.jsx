@@ -5,7 +5,7 @@ import {Button,Field,Check,Sheet,Media,Feedback,useBook} from './ui'
 import {categoryOptions,convert,entryCost,expenseProfile,stopCurrency} from '../supabase/functions/travelbook/money.js'
 import {Fx} from './Currency'
 
-export const entryLabels={plan:'my Travelidea',story:'my Traveldiary',quick:'Schnelleintrag',expense:'Ausgabe',stop:'Stopp',trip:'Reise'}
+export const entryLabels={plan:'my Travelplan',story:'my Traveldiary',quick:'Schnelleintrag',expense:'Ausgabe',stop:'Stopp',trip:'Reise'}
 export const visibilityNames={team:'Mitreisende',public:'Public · Alle mit Lesefreigabe',private:'Nur ich'}
 const decimal=v=>v.replace(',','.')
 function ExpenseFields({d,patch,t,original}){
@@ -55,6 +55,39 @@ function TripProgress({name,saved,onContinue}){
  <Button styleName="primary" onClick={onContinue}>Zur Reise</Button></>:<p role="status">Reise wird gespeichert …</p>}
  </div>
 }
+export function IdeaEditor({modal}){
+ const {run,uid,busy,close}=useBook()
+ const {t,item,showIdeas}=modal
+ const [initial]=useState(()=>({id:item?.id||uuid(),title:item?.title||'',body:item?.body||'',visibility:item?.visibility||'team'}))
+ const [d,update]=useState(initial)
+ const field=(key,label,options)=><Field label={label} value={d[key]} onChange={value=>update({...d,[key]:value})} {...options}/>
+ const visibility=Object.entries(visibilityNames).filter(([v])=>v!=='private'||!item?.author||item.author===uid)
+ function submit(event){
+  event.preventDefault()
+  run(async()=>{
+   await api({action:'save',trip:t.id,entry:d.id,data:{...d,kind:'idea',version:item?.version}})
+   close()
+   if(showIdeas)go(tripPath(t,'ideen'))
+  },'Idee gespeichert')
+ }
+ return <Sheet title={item?.version?'Idee bearbeiten':'Idee hinzufügen'} dirty={d!==initial}>
+  <form className="stack" onSubmit={submit}>
+   {field('title','Titel',{required:true,maxLength:160})}
+   {field('body','Beschreibung',{rows:4,maxLength:30000})}
+   {field('visibility','Teilen mit',{options:visibility})}
+   <Feedback/>
+   <div className="row actions">
+    {item?.version&&<Button label="Eintrag löschen" icon={Trash2} styleName="danger" disabled={busy} onClick={()=>{
+     if(confirm('Idee und zugehörige Kommentare löschen?'))run(async()=>{
+      await api({action:'delete',trip:t.id,entry:d.id,version:item.version})
+      close()
+     },'Idee gelöscht')
+    }}/>}
+    <Button type="submit" styleName="primary" disabled={busy}>Speichern</Button>
+   </div>
+  </form>
+ </Sheet>
+}
 export function Editor({modal}){
  const {run,uid,busy,close,limits,syncNow,error,refresh,trips}=useBook()
  const {kind,t,item,day}=modal
@@ -76,7 +109,7 @@ export function Editor({modal}){
  const patchFx=value=>update(old=>({...old,fx:{...old.fx,...value}}))
  const patchCost=value=>update(old=>({...old,cost:{...old.cost,...value}}))
  const field=(k,label,options={})=><Field label={label} value={d[k]} onChange={v=>patch({[k]:v})} {...options}/>
- const dateProps={type:'date',required:true,min:expense&&d.tripWide?undefined:t?.start,max:expense&&d.tripWide?undefined:t?.end}
+ const dateProps={type:'date',required:!plan||!!initial.day,min:expense&&d.tripWide?undefined:t?.start,max:expense&&d.tripWide?undefined:t?.end}
  async function submit(event){
   event.preventDefault()
   const action=event.nativeEvent.submitter?.value||'save'
@@ -130,7 +163,7 @@ export function Editor({modal}){
  const visibility=Object.entries(visibilityNames).filter(([v])=>v!=='private'||plan&&(!d.author||d.author===uid))
  const types=categoryOptions(latest||t)
  const typeKey=expense?'category':'type'
- const formTitle=quick?entryLabels[kind]:(plan&&!initial.day?'Idee':entryLabels[kind])+(d.version?' bearbeiten':isTrip?' anlegen':' hinzufügen')
+ const formTitle=quick?entryLabels[kind]:entryLabels[kind]+(d.version?' bearbeiten':isTrip?' anlegen':' hinzufügen')
  return <Sheet title={formTitle} dirty={!draft&&(d!==initial||withCosts!==!!originalCost)}>
  {progress?<TripProgress name={d.title} saved={progress==='saved'} onContinue={()=>{close();go('reise/'+d.id+'/tag/'+d.start)}}/>:
  <form className="stack" onSubmit={submit}>
@@ -162,7 +195,7 @@ export function Editor({modal}){
  }}/>
  {customType&&field(typeKey,expense?'Neue Kategorie':'Neue Art',{required:true,maxLength:60,placeholder:'z. B. Souvenir'})}
  </>}
- <div className={kind==='stop'?'pair':''}>{field('day',kind==='stop'?'Von':'Datum',{...dateProps,required:!plan,onChange:day=>{
+ <div className={kind==='stop'?'pair':''}>{field('day',kind==='stop'?'Von':'Datum',{...dateProps,onChange:day=>{
   const next={day:day||null,until:day>d.until?day:d.until}
   if(expense&&!d.stop&&!d.version)next.currency='EUR'
   if((plan||story)&&!d.cost.stop&&!originalCost)next.cost={...d.cost,currency:'EUR'}

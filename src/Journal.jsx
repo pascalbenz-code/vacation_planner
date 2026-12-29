@@ -8,13 +8,15 @@ export function Entry({t,e,feed=false,plans}){
  const {run,busy,open,trips,refresh}=useBook()
  const [comment,input]=useState(''),[comments,expand]=useState(false)
  const edit=t.editor,plan=e.kind==='plan',story=e.kind==='story',stop=e.kind==='stop'
+ const idea=plan&&!e.day
  const modify=patch=>run(()=>saveItem(t.id,{...e,...patch}),'Gespeichert')
  const move=n=>{
    const i=plans.findIndex(p=>p.id===e.id)
    const other=plans[i+n]
    if(!other)return
    const next=plans[i+2*n]
-   modify({rank:next?(other.rank+next.rank)/2:other.rank+n*1024})
+   const rank=next?(other.rank+next.rank)/2:other.rank+n*1024
+   modify(idea?{kind:'idea',rank}:{rank})
  }
  function experience(){
    run(async()=>{
@@ -30,12 +32,12 @@ export function Entry({t,e,feed=false,plans}){
  <div className="row between">
  <div className="row compact">
  {feed&&<button className="inline" onClick={()=>go(tripPath(t,'tag',e.day))}>{t.title}</button>}
- <small>{stop?'Stopp':story?e.published?'Veröffentlicht':'Entwurf':e.type}</small>
+ <small>{stop?'Stopp':story?e.published?'Veröffentlicht':'Entwurf':idea?'Idee':e.type}</small>
  {story&&e.type&&<small>{e.type}</small>}
  {edit&&<small className="badge">{visibilityNames[e.visibility]}</small>}
  {e.highlight&&<Star className="pink" size={18}/>}
  </div>
- {edit&&<Button icon={Pencil} label="Bearbeiten" styleName="ghost" onClick={()=>open({t,item:e,kind:e.kind})}/>}
+ {edit&&<Button icon={Pencil} label="Bearbeiten" styleName="ghost" onClick={()=>open({t,item:e,kind:idea?'idea':e.kind})}/>}
  </div>
  <div><h3>{e.title}</h3>
  {story&&<small>Erlebt am {dayLabel(e.day)}{e.published&&' · Veröffentlicht '+new Date(e.published).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})}</small>}
@@ -58,10 +60,10 @@ export function Entry({t,e,feed=false,plans}){
 }
 export function Remember({item}){
  const {trips,open}=useBook()
- return <Sheet title="Als Idee merken"><div className="stack"><p>Wähle die Zielreise. Du kannst Ort, Text und Sichtbarkeit vor dem Speichern anpassen.</p>
+ return <Sheet title="Als Idee merken"><div className="stack"><p>Wähle die Zielreise für deine Idee.</p>
  {trips.filter(t=>t.editor).map(t=><Button key={t.id} onClick={()=>{
-  const {title,body,links,place,lat,lng}=item
-  open({t,kind:'plan',day:null,item:{title,body,links,place,lat,lng}})
+  const {title,body,place}=item
+  open({t,kind:'idea',showIdeas:true,item:{title,body:body||place}})
  }}>{t.title}</Button>)}</div></Sheet>
 }
 export function Journal({t,tab,day}){
@@ -83,10 +85,10 @@ export function Journal({t,tab,day}){
  <Button icon={ArrowRight} disabled={day>=t.end} label="Nächster Tag" onClick={()=>jump(shift(day,1))}/>
  </div>
  </>:<div className="row between"><h2>{ideas?'Ideen ohne Datum':stops?'Stationen':'Reisechronik'}</h2>
- {t.editor&&(ideas||stops)&&<Button styleName="primary" icon={Plus} onClick={()=>add(ideas?'plan':'stop')}>{ideas?'Idee':'Stopp'}</Button>}
+ {t.editor&&(ideas||stops)&&<Button styleName="primary" icon={Plus} onClick={()=>add(ideas?'idea':'stop')}>{ideas?'Idee':'Stopp'}</Button>}
  {history&&t.editor&&<div className="row"><Button icon={Star} aria-pressed={stars} onClick={()=>toggle(!stars)}>Highlights</Button><Button icon={Printer} onClick={()=>open({kind:'album',t})}>Album</Button></div>}</div>}
  {all.length>0&&<input type="search" aria-label="Einträge durchsuchen" placeholder="Einträge durchsuchen" value={search} onChange={e=>query(e.target.value)}/>}
- {!items.length?<Empty icon={BookOpen} title={search?'Keine Treffer':stars?'Noch keine Highlights':'Noch keine Einträge'}><p>{!t.editor?'Hier erscheinen die freigegebenen Inhalte.':ideas?'Sammle Ideen und ordne sie später einem Reisetag zu.':stops?'Ergänze die Stationen deiner Reise.':history?'Halte deine Erlebnisse in der Tagesansicht fest.':'Plane diesen Tag oder halte dein erstes Erlebnis fest.'}</p></Empty>:tab==='tag'?<>
+ {!items.length?<Empty icon={BookOpen} title={search?'Keine Treffer':stars?'Noch keine Highlights':'Noch keine Einträge'}><p>{!t.editor?'Hier erscheinen die freigegebenen Inhalte.':ideas?'Sammle Ideen für deine Reise.':stops?'Ergänze die Stationen deiner Reise.':history?'Halte deine Erlebnisse in der Tagesansicht fest.':'Plane diesen Tag oder halte dein erstes Erlebnis fest.'}</p></Empty>:tab==='tag'?<>
  {items.filter(e=>e.kind==='stop').map(show)}
  {['plan','story'].map(k=>items.some(e=>e.kind===k)&&<React.Fragment key={k}><h2>{k==='plan'?'Planung':'Erlebnisse'}</h2>{items.filter(e=>e.kind===k).map(show)}</React.Fragment>)}
  </>:items.map(show)}

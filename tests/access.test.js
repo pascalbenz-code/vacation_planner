@@ -198,3 +198,44 @@ test('Gemeinsame Kategorien und Kosten bleiben am Eintrag und sind für Leser un
   assert.equal((await get(p,story)).cost,undefined)
  }finally{await db.close()}
 })
+
+test('Ideen speichern nur ihre Angaben und behalten die Freigabe und vorhandene Daten',async()=>{
+ const {api,users,db}=await setup()
+ const {Pascal:p,Sabrina:s,Robin:r}=users
+ const trip=id(),idea=id(),legacy=id(),dated=id()
+ const go=(uid,action,args={})=>api(uid,{trip,action,...args})
+ const save=(uid,e)=>go(uid,'save',{entry:e.id,data:e})
+ const get=async(uid,id,link)=>(await go(uid,'list',{link}))[0].items.find(e=>e.id===id)
+ try{
+  await go(p,'create',{data})
+  await go(p,'invite',{email:'sabrina@example.org'})
+  await go(p,'share')
+  const link=(await go(p,'list'))[0].share
+  await go(r,'follow',{link})
+  const note={id:idea,kind:'idea',title:'Museum',body:'Am Hafen',visibility:'private'}
+  await save(p,{...note,day:data.start,place:'Hafen',type:'Eigene Kategorie',cost:{amount:'100'}})
+  const saved=await get(p,idea)
+  assert.equal(saved.day,null)
+  assert.equal(saved.body,note.body)
+  assert.equal(saved.visibility,'private')
+  assert.equal(saved.place,undefined)
+  assert.equal(saved.cost,undefined)
+  assert.equal(saved.type,undefined)
+  assert.equal(await get(s,idea),undefined)
+  assert.equal(await get(r,idea),undefined)
+  await assert.rejects(save(s,{...note,version:1}),{status:403})
+  await save(p,{...note,version:1,visibility:'team'})
+  assert.equal((await get(s,idea)).visibility,'team')
+  await save(s,{...note,version:2,visibility:'public'})
+  assert.equal((await get(null,idea,link)).visibility,'public')
+  await assert.rejects(save(p,{...note,version:1}),{status:409})
+
+  const previous={id:legacy,kind:'plan',type:'Ort',title:'Alter Entwurf',body:'Notiz',place:'Bangkok',visibility:'team'}
+  await save(p,previous)
+  await save(p,{id:legacy,kind:'idea',version:1,title:'Überarbeitet',body:'Neue Notiz',visibility:'team'})
+  assert.equal((await get(p,legacy)).place,'Bangkok')
+  await save(p,{...previous,id:dated,day:data.start})
+  await assert.rejects(save(p,{...note,id:dated,version:1}),{status:400})
+  assert.equal((await get(p,dated)).day,data.start)
+ }finally{await db.close()}
+})

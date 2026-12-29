@@ -1,9 +1,9 @@
 import React,{useState,useEffect,useRef,useCallback,lazy,Suspense} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Plane,Newspaper,Map,CalendarDays,Wallet,Plus,ChevronRight,Settings,Users,LogOut,RefreshCw,WifiOff,Camera,Trash2,Bell,BookOpen,Lightbulb} from 'lucide-react'
+import {Plane,Newspaper,Map,CalendarDays,Wallet,Plus,ChevronRight,Settings,Users,LogOut,RefreshCw,WifiOff,Camera,Trash2,Bell,BookOpen} from 'lucide-react'
 import {auth,emailConfirmationCallback,api,today,dayLabel,go,link,tripPath,queue,sync,get,set,del} from './client'
 import {Book,Brand,Button,Empty,Feedback,Media,Sheet,useBook} from './ui'
-import {Editor,Access,entryLabels} from './Editor'
+import {Editor,IdeaEditor,Access,entryLabels} from './Editor'
 import {Entry,Journal,Album,Remember} from './Journal'
 import Costs,{BudgetEditor} from './Costs'
 import Auth from './Auth'
@@ -68,10 +68,10 @@ function BottomNav({t,tab,day,mode}){
     aria-expanded={creating} aria-controls={creating?'create-actions':undefined}
     onClick={()=>show(!creating)}><Icon size={21}/>{label}</button>
    {creating&&<div className="stack create-actions" id="create-actions" role="group" aria-label="Eintrag erstellen">
-    {[['plan',entryLabels.plan,CalendarDays],['story',entryLabels.story,BookOpen],['idea','Idee',Lightbulb],['expense',entryLabels.expense,Wallet]].map(([kind,label,icon])=><Button key={kind} icon={icon} onClick={()=>{
+    {[['plan',entryLabels.plan,CalendarDays],['story',entryLabels.story,BookOpen],['expense',entryLabels.expense,Wallet]].map(([kind,label,icon])=><Button key={kind} icon={icon} onClick={()=>{
      trigger.current.focus()
      show(false)
-     open({kind:kind==='idea'?'plan':kind,t,day:kind==='idea'?null:day})
+     open({kind,t,day})
     }}>{label}</Button>)}
    </div>}
   </div>
@@ -115,6 +115,7 @@ function WorkspaceDialog({modal,trip,uid,login}){
  switch(modal.kind){
   case 'access': return trip&&trip.owner===uid?<Access t={trip}/>:null
   case 'remember': return <Remember item={modal.item}/>
+  case 'idea': return trip?.editor?<IdeaEditor key={modal.item?.id} modal={modal}/>:null
   case 'album': return trip?.editor?<Album t={trip}/>:null
   case 'budget': return trip?.editor?<BudgetEditor t={trip}/>:null
   case 'settings': return <TripSettings key={trip?.id} t={trip} login={login}/>
