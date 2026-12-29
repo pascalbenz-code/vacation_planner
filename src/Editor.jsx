@@ -5,7 +5,7 @@ import {Button,Field,Check,Sheet,Media,Feedback,useBook} from './ui'
 import {categoryOptions,convert,entryCost,expenseProfile,stopCurrency} from '../supabase/functions/travelbook/money.js'
 import {Fx} from './Currency'
 
-const labels={plan:'Plan',story:'Erlebnis',quick:'Schnelleintrag',expense:'Ausgabe',stop:'Stopp',trip:'Reise'}
+export const entryLabels={plan:'my Travelidea',story:'my Traveldiary',quick:'Schnelleintrag',expense:'Ausgabe',stop:'Stopp',trip:'Reise'}
 export const visibilityNames={team:'Mitreisende',public:'Public · Alle mit Lesefreigabe',private:'Nur ich'}
 const decimal=v=>v.replace(',','.')
 function ExpenseFields({d,patch,t,original}){
@@ -130,7 +130,7 @@ export function Editor({modal}){
  const visibility=Object.entries(visibilityNames).filter(([v])=>v!=='private'||plan&&(!d.author||d.author===uid))
  const types=categoryOptions(latest||t)
  const typeKey=expense?'category':'type'
- const formTitle=quick?labels[kind]:(plan&&!initial.day?'Idee':labels[kind])+(d.version?' bearbeiten':isTrip?' anlegen':' hinzufügen')
+ const formTitle=quick?entryLabels[kind]:(plan&&!initial.day?'Idee':entryLabels[kind])+(d.version?' bearbeiten':isTrip?' anlegen':' hinzufügen')
  return <Sheet title={formTitle} dirty={!draft&&(d!==initial||withCosts!==!!originalCost)}>
  {progress?<TripProgress name={d.title} saved={progress==='saved'} onContinue={()=>{close();go('reise/'+d.id+'/tag/'+d.start)}}/>:
  <form className="stack" onSubmit={submit}>

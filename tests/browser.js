@@ -99,9 +99,38 @@ try{
  await nav.getByRole('button',{name:'Erstellen'}).waitFor()
  assert.deepEqual((await nav.locator('.bottom-nav-items').innerText()).split('\n'),['Newsfeed','Tage','Erstellen','Karte','Kostenmonitor'])
  assert.equal(await page.locator('.bottom-nav').evaluate(el=>getComputedStyle(el).position),'fixed')
+ async function checkPill(label){
+  const active=nav.locator('.bottom-nav-item[data-selected=true]')
+  assert.deepEqual(await active.allTextContents(),[label])
+  const state=await nav.locator('.bottom-nav-items').evaluate(bar=>{
+   const pill=getComputedStyle(bar,'::before')
+   const selected=bar.querySelector('[data-selected=true]')
+   const offset=selected.getBoundingClientRect().left-bar.getBoundingClientRect().left-bar.clientLeft
+   return {
+    aligned:Math.abs(new DOMMatrixReadOnly(pill.transform).m41-offset)<1,
+    onlyOneIcon:[...bar.querySelectorAll('.bottom-nav-item svg')].filter(icon=>
+     getComputedStyle(icon).color===getComputedStyle(selected).color
+    ).length===1
+   }
+  })
+  assert.deepEqual(state,{aligned:true,onlyOneIcon:true})
+ }
+ await checkPill('Tage')
  assert.equal(await page.locator('.hero.small, .tabs').count(),0)
  assert.equal(await page.getByRole('button',{name:'Schnelleintrag',exact:true}).count(),0)
  await page.locator('.day-navigation').getByRole('link',{name:'Ideen anzeigen'}).waitFor()
+ await click('Erstellen')
+ await checkPill('Erstellen')
+ assert.equal(await nav.getByRole('link',{name:'Tage'}).getAttribute('aria-current'),'page')
+ await sweep('sliding pill and create menu')
+ await page.keyboard.press('Escape')
+ await checkPill('Tage')
+ assert.equal(await nav.getByRole('button',{name:'Erstellen'}).evaluate(el=>el===document.activeElement),true)
+ await click('Erstellen')
+ await click('my Traveldiary')
+ await wait('my Traveldiary hinzufügen')
+ await click('Schließen')
+ await checkPill('Tage')
  await click('Erstellen')
  await click('Idee')
  await wait('Idee hinzufügen')
@@ -111,7 +140,8 @@ try{
  await wait('Museumsidee')
  await nav.getByText('Tage',{exact:true}).click()
  await click('Erstellen')
- await click('Plan')
+ await click('my Travelidea')
+ await wait('my Travelidea hinzufügen')
  await field('Art').selectOption({label:'Weitere Art hinzufügen'})
  await field('Neue Art').fill('Souvenir')
  await field('Kosten erfassen').check()
@@ -163,7 +193,7 @@ try{
  await viewer.waitFor({state:'hidden'})
  assert.equal(await preview.evaluate(el=>el===document.activeElement),true)
  await click('Erstellen')
- await click('Plan')
+ await click('my Travelidea')
  assert.equal(await field('Art').locator('option[value="Souvenir"]').count(),1)
  await click('Schließen')
  await nav.getByText('Kostenmonitor',{exact:true}).click()
@@ -200,6 +230,7 @@ try{
  await page.goto(share)
  await wait('Morgens auf dem See.')
  assert.equal(await nav.getByText('Kostenmonitor',{exact:true}).count(),0)
+ assert.equal(await nav.getByRole('button',{name:'Erstellen'}).count(),0)
  await page.goto(url+'/#/')
  await page.locator('.trip').click()
  await field('Reisetag').waitFor()

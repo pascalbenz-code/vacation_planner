@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client'
 import {Plane,Newspaper,Map,CalendarDays,Wallet,Plus,ChevronRight,Settings,Users,LogOut,RefreshCw,WifiOff,Camera,Trash2,Bell,BookOpen,Lightbulb} from 'lucide-react'
 import {auth,emailConfirmationCallback,api,today,dayLabel,go,link,tripPath,queue,sync,get,set,del} from './client'
 import {Book,Brand,Button,Empty,Feedback,Media,Sheet,useBook} from './ui'
-import {Editor,Access} from './Editor'
+import {Editor,Access,entryLabels} from './Editor'
 import {Entry,Journal,Album,Remember} from './Journal'
 import Costs,{BudgetEditor} from './Costs'
 import Auth from './Auth'
@@ -35,28 +35,47 @@ function Feed({t,day}){
 function BottomNav({t,tab,day,mode}){
  const {open}=useBook()
  const [creating,show]=useState(false)
- const trigger=useRef()
+ const trigger=useRef(),createNav=useRef()
  useEffect(()=>show(false),[tab,day,mode,t?.id])
- const to=(route,label,Icon,active)=><a href={'#/'+(t?tripPath(t,route,day):route)} aria-current={active?'page':undefined}><Icon size={20}/>{label}</a>
+ useEffect(()=>{
+  if(!creating)return
+  const dismiss=event=>{if(!createNav.current?.contains(event.target))show(false)}
+  document.addEventListener('pointerdown',dismiss)
+  return ()=>document.removeEventListener('pointerdown',dismiss)
+ },[creating])
+ const destinations=[['news','Newsfeed',Newspaper]]
+ if(t){
+  destinations.push(['tag','Tage',CalendarDays])
+  if(t.editor)destinations.push(['create','Erstellen',Plus])
+  destinations.push(['karte','Karte',Map])
+  if(t.editor)destinations.push(['kosten','Kostenmonitor',Wallet])
+ }
+ const current=t?({ideen:'tag',chronik:'news',stopps:'karte'}[tab]||tab):mode==='news'?'news':null
+ const selected=creating?'create':current
+ const position=destinations.findIndex(([route])=>route===selected)
  return <nav className="bottom-nav" aria-label="Hauptnavigation">
- <div className="bottom-nav-items">
- {to('news','Newsfeed',Newspaper,['news','chronik'].includes(tab)||mode==='news')}
- {t&&to('tag','Tage',CalendarDays,['tag','ideen'].includes(tab))}
- {t?.editor&&<div className="create-nav" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))show(false)}} onKeyDown={e=>{
-  if(e.key==='Escape'&&creating){trigger.current.focus();show(false)}
- }}>
- <button ref={trigger} type="button" className="create-trigger" aria-expanded={creating} aria-controls={creating?'create-actions':undefined}
-  onClick={()=>show(!creating)}><Plus size={21}/>Erstellen</button>
- {creating&&<div className="stack create-actions" id="create-actions" role="group" aria-label="Eintrag erstellen">
-  {[['plan','Plan',CalendarDays],['story','Erlebnis',BookOpen],['idea','Idee',Lightbulb],['expense','Ausgabe',Wallet]].map(([kind,label,icon])=><Button key={kind} icon={icon} onClick={()=>{
-   trigger.current.focus()
-   show(false)
-   open({kind:kind==='idea'?'plan':kind,t,day:kind==='idea'?null:day})
-  }}>{label}</Button>)}
- </div>}
- </div>}
- {t&&to('karte','Karte',Map,['karte','stopps'].includes(tab))}
- {t?.editor&&to('kosten','Kostenmonitor',Wallet,tab==='kosten')}
+ <div className="bottom-nav-items" data-has-selection={position>=0} data-menu-open={creating}
+  style={{'--nav-count':destinations.length,'--pill-position':Math.max(0,position)}}>
+ {destinations.map(([route,label,Icon])=>{
+  if(route!=='create')return <a key={route} className="bottom-nav-item" data-selected={route===selected}
+   href={'#/'+(t?tripPath(t,route,day):route)} aria-current={route===current?'page':undefined}>
+   <Icon size={20}/><span>{route==='kosten'?<>Kosten<wbr/>monitor</>:label}</span>
+  </a>
+  return <div key={route} ref={createNav} className="create-nav"
+   onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))show(false)}}
+   onKeyDown={e=>{if(e.key==='Escape'&&creating){trigger.current.focus();show(false)}}}>
+   <button ref={trigger} type="button" className="bottom-nav-item" data-selected={creating}
+    aria-expanded={creating} aria-controls={creating?'create-actions':undefined}
+    onClick={()=>show(!creating)}><Icon size={21}/>{label}</button>
+   {creating&&<div className="stack create-actions" id="create-actions" role="group" aria-label="Eintrag erstellen">
+    {[['plan',entryLabels.plan,CalendarDays],['story',entryLabels.story,BookOpen],['idea','Idee',Lightbulb],['expense',entryLabels.expense,Wallet]].map(([kind,label,icon])=><Button key={kind} icon={icon} onClick={()=>{
+     trigger.current.focus()
+     show(false)
+     open({kind:kind==='idea'?'plan':kind,t,day:kind==='idea'?null:day})
+    }}>{label}</Button>)}
+   </div>}
+  </div>
+ })}
  </div>
  </nav>
 }
